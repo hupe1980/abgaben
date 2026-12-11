@@ -1,0 +1,35 @@
+[package]
+name = "abgaben"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "German energy levies and taxes by year, each with its source: electricity and gas tax, KWKG, offshore and § 19 levies, concession fee caps, CO₂ price. Exact and no_std"
+documentation = "https://docs.rs/abgaben"
+repository = "https://github.com/hupe1980/abgaben"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+keywords = ["energy", "electricity", "gas", "tax", "germany"]
+categories = ["finance", "no-std", "no-std::no-alloc"]
+include = ["/src", "/examples", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[dependencies]
+rust_decimal = { version = "1.37", default-features = false }
+serde = { version = "1.0.200", default-features = false, features = ["derive"], optional = true }
+
+[features]
+## `Serialize` for every answer (decimals as strings), `Serialize` and `Deserialize` for the inputs.
+serde = ["dep:serde", "rust_decimal/serde"]
+
+[dev-dependencies]
+rust_decimal_macros = "1.37"
+serde_json = "1"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+float_arithmetic = "deny"

@@ -1,0 +1,21 @@
+# abgaben
+
+> abgaben is a Rust library (no_std, no allocation, one dependency: rust_decimal) that holds the German energy levies and taxes by calendar year, each with its official German name, its law, a link to the page it was read from and the day it was read: the Stromsteuer (§ 3 StromStG, 2.05 ct/kWh; reduced rates for rail and shore power), the Energiesteuer on natural gas, heating oil and liquid gas for heating (§ 2 Abs. 3 EnergieStG), the KWKG-Umlage, the Offshore-Netzumlage and the Aufschlag für besondere Netznutzung (§ 19 StromNEV) by consumer group 2023–2027, the ceilings of the Konzessionsabgabe (§ 2 KAV), the BEHG CO₂ price 2021–2027 with every stage of the 2026 and 2027 sales, the CO₂ price for sharing costs between landlord and tenant (§ 4 CO2KostAufG), and the CO₂ per billed kWh, litre or kilogram (EBeV). A year without a publication is an error, never the year before. Figures are exact decimals, net of value added tax. Checked against the official pages every week. Licence: MIT OR Apache-2.0. Not tax or legal advice.
+
+## Docs
+
+- [Getting started](https://hupe1980.github.io/abgaben/docs/getting-started/): install; one figure; a household's kilowatt-hour; the CO₂ cost of heating; missing years
+- [All figures](https://hupe1980.github.io/abgaben/docs/figures/): every figure 2021–2027 on one page, each linked to its source
+- [Electricity: tax and levies](https://hupe1980.github.io/abgaben/docs/electricity/): Stromsteuer, KWKG-Umlage, Offshore-Netzumlage, Aufschlag für besondere Netznutzung, consumer groups A′, B′, C′
+- [Heating: energy tax and CO₂](https://hupe1980.github.io/abgaben/docs/heating/): Energiesteuer on gas, heating oil, liquid gas; emission factors; the gross calorific value trap; CO₂ cost
+- [CO₂ price](https://hupe1980.github.io/abgaben/docs/co2/): fixed price, the 2026 and 2027 corridor, auction result, § 14 and § 15 BEHV prices, CO2KostAufG
+- [Concession fee](https://hupe1980.github.io/abgaben/docs/concession-fee/): KAV ceilings by municipality size and supply
+- [Answers and errors](https://hupe1980.github.io/abgaben/docs/answers-and-errors/): Rate, Source, reservation, CarbonPrice, Error, JSON
+- [Verification](https://hupe1980.github.io/abgaben/docs/verification/): how figures are read, typed twice, checked weekly; due dates
+- [Glossary](https://hupe1980.github.io/abgaben/docs/glossary/): German terms in plain English
+
+## Optional
+
+- [API reference](https://docs.rs/abgaben)
+- [Source code](https://github.com/hupe1980/abgaben)
+- [crates.io](https://crates.io/crates/abgaben)

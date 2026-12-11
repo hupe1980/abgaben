@@ -14,3 +14,6 @@
 # Bug reports and feature requests for upstream tools, collected while working: local only.
 /FEEDBACK_*.md
 
+# The built website, and Python's caches.
+/site/public/
+__pycache__/

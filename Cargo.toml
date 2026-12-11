@@ -1,16 +1,21 @@
 [package]
 name = "abgaben"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
-description = "German energy levies and taxes by year, each with its source: electricity and gas tax, KWKG, offshore and § 19 levies, concession fee caps, CO₂ price. Exact and no_std"
+description = "German energy levies and taxes by year, each with law and source: Stromsteuer, Energiesteuer, KWKG, offshore and § 19 levies, concession fee caps, BEHG CO₂ price. Exact, no_std"
 documentation = "https://docs.rs/abgaben"
+homepage = "https://hupe1980.github.io/abgaben/"
 repository = "https://github.com/hupe1980/abgaben"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
-keywords = ["energy", "electricity", "gas", "tax", "germany"]
+keywords = ["energy", "tax", "germany", "electricity", "co2"]
 categories = ["finance", "no-std", "no-std::no-alloc"]
-include = ["/src", "/examples", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+# The website pages are included because their Rust examples are doctests of the library.
+include = [
+    "/src", "/examples", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE",
+    "/site/content/docs/*.md", "/site/includes/snippet-*.md",
+]
 
 [dependencies]
 rust_decimal = { version = "1.37", default-features = false }

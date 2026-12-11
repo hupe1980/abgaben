@@ -1,33 +1,50 @@
-use crate::{Decimal, Error, Rate, Unit, row, within};
-
-const BEHG: &str = "gesetze-im-internet.de/behg, as last amended 2026-11-30, read 2026-12-11";
-const BEHV: &str = "gesetze-im-internet.de/behv, as last amended 2026-11-30, read 2026-12-11";
-
-const FIXED: [(i32, u32); 5] = [(2021, 25), (2022, 30), (2023, 30), (2024, 45), (2025, 55)];
+use crate::{Decimal, Error, Fuel, Rate, Source, Unit, within};
 
 /// What an emission certificate costs in a year of the national emissions trading system (nEHS).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
 #[non_exhaustive]
+#[expect(clippy::large_enum_variant, reason = "Copy and allocation-free; a few hundred bytes on the stack")]
 pub enum CarbonPrice {
     /// 2021 to 2025: one price, set by law.
     Fixed(Rate),
-    /// 2026 and 2027: certificates are auctioned within a corridor, then sold at a fixed higher price.
+    /// 2026 and 2027: certificates are auctioned within a corridor, then sold at two higher prices.
     ///
-    /// What a supplier paid lies between `min` and `sale`. **No law says what its customers owe:** that is the
-    /// supplier's own cost.
+    /// **No law says what a supplier's customers owe:** that depends on what the supplier bought at which stage.
+    #[non_exhaustive]
     Auction {
         /// The lowest price in an auction.
         min: Rate,
         /// The highest price in an auction.
         max: Rate,
-        /// The price of certificates sold after the auctions. Above `max`.
+        /// What the auctions of the year ended at, once all of them are over.
+        result: Option<Rate>,
+        /// The price after the auctions, in the same year, for any quantity.
         sale: Rate,
+        /// The price of a later purchase, until 31 August of the next year, for up to 10 % of the certificates
+        /// held at the end of the year.
+        later: Rate,
     },
 }
 
-const fn euro(value: u32, law: &'static str, source: &'static str) -> Rate {
+const BEHG: Source = Source {
+    title: "BEHG, last amended 2026-11-30",
+    url: "https://www.gesetze-im-internet.de/behg/__10.html",
+    read: "2026-12-11",
+};
+const DEHST: Source = Source {
+    title: "Deutsche Emissionshandelsstelle (DEHSt) im Umweltbundesamt, nEHS Verkauf und Versteigerung",
+    url: "https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/verkauf-versteigerung_node.html",
+    read: "2026-12-11",
+};
+
+const fn behv(url: &'static str) -> Source {
+    Source { title: "BEHV, last amended 2026-11-30", url, read: "2026-12-11" }
+}
+
+const fn euro(name: &'static str, value: u32, law: &'static str, source: Source) -> Rate {
     Rate {
+        name,
         value: Decimal::from_parts(value, 0, 0, false, 0),
         unit: Unit::EuroPerTonne,
         law,
@@ -36,113 +53,204 @@ const fn euro(value: u32, law: &'static str, source: &'static str) -> Rate {
     }
 }
 
+const fn fixed(year: i32) -> Option<u32> {
+    match year {
+        2021 => Some(25),
+        2022 | 2023 => Some(30),
+        2024 => Some(45),
+        2025 => Some(55),
+        _ => None,
+    }
+}
+
 /// The national CO₂ price for heating and motor fuels (BEHG) in a calendar year.
 ///
 /// ```
 /// use abgaben::{CarbonPrice, carbon_price};
-/// let CarbonPrice::Auction { min, max, sale } = carbon_price(2027)? else { unreachable!() };
-/// assert_eq!([min.to_string(), max.to_string(), sale.to_string()], ["55 EUR/t", "65 EUR/t", "71 EUR/t"]);
+/// let CarbonPrice::Auction { result, sale, later, .. } = carbon_price(2026)? else { unreachable!() };
+/// assert_eq!(result.unwrap().to_string(), "65 EUR/t"); // every auction of 2026
+/// assert_eq!([sale.to_string(), later.to_string()], ["68 EUR/t", "70 EUR/t"]);
 /// # Ok::<(), abgaben::Error>(())
 /// ```
 ///
 /// # Errors
 ///
-/// [`Error::NoData`] outside 2021–2027. The system began in 2021.
+/// [`Error::NoData`] outside 2021–2027. The system began in 2021; from 2028 most fuels move to the European one.
+#[doc(alias = "BEHG")]
+#[doc(alias = "nEHS")]
 pub fn carbon_price(year: i32) -> Result<CarbonPrice, Error> {
-    within("CO₂ price", year, 2021, 2027)?;
-    let sale = match year {
-        2026 => 68,
-        2027 => 71,
-        _ => return Ok(CarbonPrice::Fixed(fixed(year)?)),
-    };
+    within("CO₂ price", year, 2021, 2027, "from 2028 most fuels move to the European system")?;
+    if let Some(price) = fixed(year) {
+        return Ok(CarbonPrice::Fixed(euro("CO₂-Festpreis", price, "§ 10 Abs. 2 Satz 2 BEHG", BEHG)));
+    }
+    let (sale, later) = if year == 2026 { (68, 70) } else { (71, 73) };
     let corridor = "§ 10 Abs. 2 Satz 4 BEHG";
     Ok(CarbonPrice::Auction {
-        min: euro(55, corridor, BEHG),
-        max: euro(65, corridor, BEHG),
-        sale: euro(sale, "§ 14 BEHV", BEHV),
+        min: euro("CO₂-Mindestpreis", 55, corridor, BEHG),
+        max: euro("CO₂-Höchstpreis", 65, corridor, BEHG),
+        result: if year == 2026 {
+            Some(euro("CO₂-Zuschlagspreis", 65, "§ 10 Abs. 1 BEHG", DEHST))
+        } else {
+            None
+        },
+        sale: euro(
+            "CO₂-Überschussmengenpreis",
+            sale,
+            "§ 14 BEHV",
+            behv("https://www.gesetze-im-internet.de/behv/__14.html"),
+        ),
+        later: euro(
+            "CO₂-Nachkaufmengenpreis",
+            later,
+            "§ 15 BEHV",
+            behv("https://www.gesetze-im-internet.de/behv/__15.html"),
+        ),
     })
-}
-
-fn fixed(year: i32) -> Result<Rate, Error> {
-    Ok(euro(row("CO₂ price", &FIXED, year)?, "§ 10 Abs. 2 Satz 2 BEHG", BEHG))
 }
 
 /// The CO₂ price for sharing heating costs between landlord and tenant (§ 4 CO2KostAufG).
 ///
-/// This is **not** what a supplier paid. Up to 2025 it is the fixed price; for 2026 the middle of the corridor.
-/// From 2027 the Umweltbundesamt publishes an average of auctions, at the latest ten working days before the
-/// year begins.
+/// This is **not** what a supplier paid. Up to 2025 it is the fixed price, for 2026 the middle of the corridor,
+/// and from 2027 the average of the auctions from July to November of the year before.
+///
+/// All auctions of 2026 ended at 65 EUR, so the price for 2027 follows from the law. It carries a
+/// [`reservation`](Rate::reservation) because the Umweltbundesamt's own publication was not out yet.
 ///
 /// # Errors
 ///
-/// [`Error::NoData`] outside 2021–2026: the figure for 2027 was not found when this version was made.
+/// [`Error::NoData`] outside 2021–2027.
+#[doc(alias = "CO2KostAufG")]
 pub fn carbon_price_for_cost_sharing(year: i32) -> Result<Rate, Error> {
-    within("CO₂ price for cost sharing", year, 2021, 2026)?;
-    let source = "gesetze-im-internet.de/co2kostaufg, as last amended 2026-07-23, read 2026-12-11";
-    if year == 2026 {
-        return Ok(euro(60, "§ 4 Abs. 1 Nr. 2 CO2KostAufG", source));
-    }
-    Ok(euro(row("CO₂ price", &FIXED, year)?, "§ 4 Abs. 1 Nr. 1 CO2KostAufG", source))
+    const ACT: Source = Source {
+        title: "CO2KostAufG, last amended 2026-07-23",
+        url: "https://www.gesetze-im-internet.de/co2kostaufg/__4.html",
+        read: "2026-12-11",
+    };
+    within(
+        "CO₂ price for cost sharing",
+        year,
+        2021,
+        2027,
+        "the Umweltbundesamt publishes a year at the latest ten working days before it begins",
+    )?;
+    let name = "Maßgeblicher Zertifikatepreis (CO2KostAufG)";
+    Ok(match (fixed(year), year) {
+        (Some(price), _) => euro(name, price, "§ 4 Abs. 1 Nr. 1 CO2KostAufG", ACT),
+        (None, 2026) => euro(name, 60, "§ 4 Abs. 1 Nr. 2 CO2KostAufG", ACT),
+        _ => Rate {
+            reservation: Some(
+                "calculated as the law says from the auctions of 2026, which all ended at 65 EUR; \
+                 the Umweltbundesamt had not published its own figure on 2026-12-11",
+            ),
+            ..euro(name, 65, "§ 4 Abs. 1 Nr. 3 CO2KostAufG", DEHST)
+        },
+    })
 }
 
-/// The CO₂ that burning one billed kilowatt-hour of natural gas counts for, by the standard values.
+/// The factor as digits and scale, so that [`carbon_cost`] can shift it to cents without a division.
+const fn factor(year: i32, fuel: Fuel) -> (u32, u32) {
+    match fuel {
+        // 3.2508 GJ/MWh × 0.056 or 0.0558 t/GJ; t/MWh is kg/kWh.
+        Fuel::NaturalGas if year < 2023 => (1_820_448, 7),
+        Fuel::NaturalGas => (18_139_464, 8),
+        // 0.845 t/1000 l × 42.8 GJ/t × 0.074 t/GJ; t/1000 l is kg/l.
+        Fuel::HeatingOil => (2_676_284, 6),
+        // 45.7 GJ/t × 0.0663 t/GJ, then 46.0 × 0.0655.
+        Fuel::LiquidGas if year < 2023 => (302_991, 5),
+        Fuel::LiquidGas => (3_013, 3),
+    }
+}
+
+/// The CO₂ that burning one billed unit of a fuel counts for, by the ordinance's standard values.
 ///
-/// Gas is billed by gross calorific value, while the emission factor refers to the net calorific value. The
-/// ordinance's own conversion (3.2508 GJ per MWh = 3.6 × 0.903) is already applied here. **Using 3.6 instead
-/// overstates the CO₂ cost by about 11 %.**
+/// **Natural gas** is billed by gross calorific value, while the standard value refers to the net one. The
+/// ordinance's own conversion (3.2508 GJ per MWh = 3.6 × 0.903) is already applied here. Using 3.6 instead
+/// overstates the CO₂ cost by about 11 %.
 ///
 /// ```
-/// use abgaben::gas_emission_factor;
-/// assert_eq!(gas_emission_factor(2026)?.to_string(), "0.18139464 kg/kWh");
+/// use abgaben::{Fuel, emission_factor};
+/// assert_eq!(emission_factor(2026, Fuel::NaturalGas)?.to_string(), "0.18139464 kg/kWh");
+/// assert_eq!(emission_factor(2026, Fuel::HeatingOil)?.to_string(), "2.676284 kg/l");
 /// # Ok::<(), abgaben::Error>(())
 /// ```
 ///
 /// # Errors
 ///
 /// [`Error::NoData`] outside 2021–2027.
-pub fn gas_emission_factor(year: i32) -> Result<Rate, Error> {
-    within("emission factor of natural gas", year, 2021, 2027)?;
-    // 3.2508 GJ/MWh × 0.056 or 0.0558 t/GJ; t/MWh is kg/kWh.
-    let (value, law, source) = if year < 2023 {
-        (
-            Decimal::from_parts(18_204_480, 0, 0, false, 8),
+#[doc(alias = "Emissionsfaktor")]
+#[doc(alias = "EBeV")]
+pub fn emission_factor(year: i32, fuel: Fuel) -> Result<Rate, Error> {
+    within("emission factor", year, 2021, 2027, "from 2028 most fuels move to the European system")?;
+    let (name, unit, law_2022, law_2030) = match fuel {
+        Fuel::NaturalGas => (
+            "CO₂-Emissionsfaktor Erdgas",
+            Unit::KilogramPerKwh,
             "Anlage 1 Teil 4 Nr. 6 EBeV 2022",
-            "gesetze-im-internet.de/ebev_2022, read 2026-12-11",
-        )
-    } else {
-        (
-            Decimal::from_parts(18_139_464, 0, 0, false, 8),
-            "Anlage 2 Nr. 6 EBeV 2030",
-            "gesetze-im-internet.de/ebev_2030, read 2026-12-11",
-        )
+            "Anlage 2 Teil 4 Nr. 6 EBeV 2030",
+        ),
+        Fuel::HeatingOil => (
+            "CO₂-Emissionsfaktor Heizöl",
+            Unit::KilogramPerLitre,
+            "Anlage 1 Teil 4 Nr. 3b EBeV 2022",
+            "Anlage 2 Teil 4 Nr. 3b EBeV 2030",
+        ),
+        Fuel::LiquidGas => (
+            "CO₂-Emissionsfaktor Flüssiggas",
+            Unit::KilogramPerKilogram,
+            "Anlage 1 Teil 4 Nr. 5b EBeV 2022",
+            "Anlage 2 Teil 4 Nr. 5b EBeV 2030",
+        ),
     };
-    Ok(Rate { value: value.normalize(), unit: Unit::KilogramPerKwh, law, source, reservation: None })
+    let (law, title, url) = if year < 2023 {
+        (law_2022, "EBeV 2022", "https://www.gesetze-im-internet.de/ebev_2022/anlage_1.html")
+    } else {
+        (law_2030, "EBeV 2030", "https://www.gesetze-im-internet.de/ebev_2030/anlage_2.html")
+    };
+    let (digits, scale) = factor(year, fuel);
+    Ok(Rate {
+        name,
+        value: Decimal::from_parts(digits, 0, 0, false, scale),
+        unit,
+        law,
+        source: Source { title, url, read: "2026-12-11" },
+        reservation: None,
+    })
 }
 
-/// The CO₂ cost in one billed kilowatt-hour of natural gas, in ct/kWh, at a certificate price in EUR/t.
+/// The CO₂ cost in one billed unit of a fuel, in cents, at a certificate price in EUR/t.
 ///
-/// You state the price: a supplier's own cost, or [`carbon_price_for_cost_sharing`].
+/// You state the price: a supplier's own cost, or [`carbon_price_for_cost_sharing`]. Law and source are those of
+/// the [`emission_factor`].
 ///
 /// ```
-/// use abgaben::{carbon_cost_of_gas, carbon_price_for_cost_sharing};
-/// use rust_decimal_macros::dec;
+/// use abgaben::{Fuel, carbon_cost, carbon_price_for_cost_sharing};
 /// let price = carbon_price_for_cost_sharing(2026)?.value;
-/// assert_eq!(carbon_cost_of_gas(price, 2026)?, dec!(1.08836784));
+/// assert_eq!(carbon_cost(2026, Fuel::NaturalGas, price)?.to_string(), "1.08836784 ct/kWh");
 /// # Ok::<(), abgaben::Error>(())
 /// ```
 ///
 /// # Errors
 ///
-/// [`Error::NoData`] outside 2021–2027, [`Error::InvalidPrice`] for a negative or absurdly large price.
-pub fn carbon_cost_of_gas(eur_per_tonne: Decimal, year: i32) -> Result<Decimal, Error> {
-    let factor = gas_emission_factor(year)?.value;
-    if eur_per_tonne < Decimal::ZERO {
+/// [`Error::NoData`] outside 2021–2027. [`Error::InvalidPrice`] for a price that is negative or has so many digits
+/// that the exact cost does not fit a [`Decimal`]; it is never rounded.
+pub fn carbon_cost(year: i32, fuel: Fuel, eur_per_tonne: Decimal) -> Result<Rate, Error> {
+    let factor_rate = emission_factor(year, fuel)?;
+    let price = eur_per_tonne.normalize();
+    if price < Decimal::ZERO {
         return Err(Error::InvalidPrice);
     }
-    // EUR/t × kg/kWh = EUR/1000 kWh; in ct/kWh that is one tenth.
-    eur_per_tonne
-        .checked_mul(factor)
-        .and_then(|x| x.checked_div(Decimal::TEN))
-        .map(|x| x.normalize())
-        .ok_or(Error::InvalidPrice)
+    // EUR/t × kg/unit is EUR per 1000 units, one tenth of that is cents per unit: one more decimal place.
+    let (digits, scale) = factor(year, fuel);
+    let cents = Decimal::from_parts(digits, 0, 0, false, scale + 1);
+    let value = price.checked_mul(cents).ok_or(Error::InvalidPrice)?;
+    // `checked_mul` drops digits that do not fit without saying so; then the scales no longer add up.
+    if !price.is_zero() && value.scale() != price.scale() + cents.scale() {
+        return Err(Error::InvalidPrice);
+    }
+    let (name, unit) = match fuel {
+        Fuel::NaturalGas => ("CO₂-Kosten Erdgas", Unit::CentPerKwh),
+        Fuel::HeatingOil => ("CO₂-Kosten Heizöl", Unit::CentPerLitre),
+        Fuel::LiquidGas => ("CO₂-Kosten Flüssiggas", Unit::CentPerKilogram),
+    };
+    Ok(Rate { name, value: value.normalize(), unit, ..factor_rate })
 }

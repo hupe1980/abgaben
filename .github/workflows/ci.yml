@@ -23,6 +23,14 @@ jobs:
       - run: cargo test --locked --all-features
       - run: cargo test --locked
       - run: cargo run --locked --example household -- 2027
+      - name: RATES.md matches the tables
+        run: |
+          cargo run --locked -q --example rates | diff -u RATES.md -
+          diff -u RATES.md site/includes/rates.md
+      - name: the source check's tests; every address on RATES.md is watched
+        run: |
+          python3 -I tools/test_check_sources.py
+          python3 -I tools/check_sources.py --offline
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets --all-features
       - run: cargo doc --locked --no-deps --all-features
@@ -43,6 +51,21 @@ jobs:
       - run: rustup target add thumbv7em-none-eabihf wasm32-unknown-unknown
       - run: cargo build --locked --lib --target thumbv7em-none-eabihf --all-features
       - run: cargo build --locked --lib --target wasm32-unknown-unknown
+
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install zola
+        run: |
+          set -euo pipefail
+          VERSION=0.23.6
+          curl -sSfL "https://github.com/getzola/zola/releases/download/v${VERSION}/zola-v${VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar xz -C /usr/local/bin zola
+      - name: build with internal links checked
+        run: zola --root site build
 
   deny:
     runs-on: ubuntu-latest

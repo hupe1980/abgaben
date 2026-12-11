@@ -1,0 +1,80 @@
++++
+title = "abgaben"
+template = "index.html"
+
+# The hero figure: what the state and the grid levies add to a household's kilowatt-hour.
+# tests/site.rs checks every figure here against the library.
+[extra.kwh]
+year = 2027
+town = "a town of 80,000"
+sum = "7.261"
+
+[[extra.kwh.parts]]
+name = "Stromsteuer"
+law = "§ 3 StromStG"
+value = "2.05"
+
+[[extra.kwh.parts]]
+name = "KWKG-Umlage"
+law = "§ 26 KWKG"
+value = "0.451"
+
+[[extra.kwh.parts]]
+name = "Offshore-Netzumlage"
+law = "§ 17f EnWG"
+value = "1.143"
+
+[[extra.kwh.parts]]
+name = "Aufschlag für besondere Netznutzung"
+law = "§ 19 Abs. 2 StromNEV"
+value = "2.027"
+
+[[extra.kwh.parts]]
+name = "Konzessionsabgabe, Höchstbetrag"
+law = "§ 2 Abs. 2 Nr. 1 b KAV"
+value = "1.59"
+
+[[extra.stats]]
+value = "7"
+label = "years, 2021 to 2027"
+
+[[extra.stats]]
+value = "27"
+label = "official pages read again every week"
+
+[[extra.stats]]
+value = "0"
+label = "floats, guesses or silent roundings"
+
+[[extra.stats]]
+value = "1"
+label = "dependency, no_std, no allocation"
+
+[[extra.faq]]
+q = "What is the Stromsteuer in 2027?"
+a = "2.05 ct/kWh (20.50 EUR per MWh, § 3 StromStG), net of value added tax. Rail and trolley buses pay 1.142 ct/kWh, shore power for ships 0.05 ct/kWh (§ 9 Abs. 2 and 3 StromStG). abgaben returns it with electricity_tax(2027, ElectricityUse::Ordinary)."
+
+[[extra.faq]]
+q = "How high are the levies on electricity in 2027?"
+a = "For a household (consumer group A′): KWKG-Umlage 0.451 ct/kWh, Offshore-Netzumlage 1.143 ct/kWh and Aufschlag für besondere Netznutzung 2.027 ct/kWh (until 2024 the § 19 StromNEV-Umlage), 3.621 ct/kWh together, net. The transmission system operators published them on netztransparenz.de. abgaben returns all three with levies(2027, ConsumerGroup::A)."
+
+[[extra.faq]]
+q = "What does a tonne of CO₂ cost under the BEHG in 2026 and 2027?"
+a = "Certificates are auctioned within a corridor of 55 to 65 EUR per tonne (§ 10 Abs. 2 BEHG). Every auction of 2026 ended at 65 EUR. Afterwards they are sold at 68 EUR (2026) or 71 EUR (2027) under § 14 BEHV, and later, until 31 August of the next year and for up to 10 %, at 70 or 73 EUR under § 15 BEHV. What a supplier passes on depends on what it bought when."
+
+[[extra.faq]]
+q = "Which CO₂ price do landlord and tenant share by?"
+a = "The price in § 4 CO2KostAufG: the fixed price up to 2025, 60 EUR for 2026 (the middle of the corridor), and from 2027 the average of the auctions from July to November of the year before, which the Umweltbundesamt publishes. All auctions of 2026 ended at 65 EUR, so the price for 2027 is 65 EUR; abgaben marks it with a reservation until the Umweltbundesamt has published it."
+
+[[extra.faq]]
+q = "How much CO₂ is in a kilowatt-hour of natural gas?"
+a = "0.18139464 kg per billed kilowatt-hour from 2023 (EBeV 2030: 3.2508 GJ per MWh of gross calorific value × 0.0558 t CO₂ per GJ). Converting with 3.6 GJ per MWh instead overstates it by about 11 %, because gas is billed by gross calorific value and the factor refers to the net one. A litre of heating oil counts for 2.676284 kg."
+
+[[extra.faq]]
+q = "When are next year's levies published?"
+a = "The transmission system operators publish the KWKG-Umlage, the Offshore-Netzumlage and the Aufschlag für besondere Netznutzung by 25 October of the year before (§ 12 EnFG). Until then abgaben returns an error that says so, never last year's figure."
+
+[[extra.faq]]
+q = "Does abgaben include value added tax, exemptions or grid fees?"
+a = "No. Every figure is net of value added tax. Exemptions and refunds, the concession fee a municipality has actually agreed, grid fees and the bill itself are left to you. abgaben is not tax or legal advice: the law and the publication decide."
++++

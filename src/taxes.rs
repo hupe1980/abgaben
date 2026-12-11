@@ -1,4 +1,4 @@
-use crate::{Error, Rate, Unit, centi, milli, within};
+use crate::{Error, Fuel, Rate, Source, Unit, milli, within};
 
 /// What the electricity is used for, as far as it changes the rate on the bill.
 ///
@@ -16,6 +16,8 @@ pub enum ElectricityUse {
     ShorePower,
 }
 
+const NEXT: &str = "the law has not been read for later years";
+
 /// The electricity tax (Stromsteuer) for a calendar year.
 ///
 /// ```
@@ -27,36 +29,75 @@ pub enum ElectricityUse {
 /// # Errors
 ///
 /// [`Error::NoData`] outside 2021–2027.
+#[doc(alias = "Stromsteuer")]
 pub fn electricity_tax(year: i32, usage: ElectricityUse) -> Result<Rate, Error> {
-    within("electricity tax", year, 2021, 2027)?;
-    let (value, law) = match usage {
-        ElectricityUse::Ordinary => (centi(205), "§ 3 StromStG"),
-        ElectricityUse::RailOrTrolleybus => (milli(1_142), "§ 9 Abs. 2 StromStG"),
-        ElectricityUse::ShorePower => (centi(5), "§ 9 Abs. 3 StromStG"),
+    within("electricity tax", year, 2021, 2027, NEXT)?;
+    let (name, thousandths, law, url) = match usage {
+        ElectricityUse::Ordinary => {
+            ("Stromsteuer", 2_050, "§ 3 StromStG", "https://www.gesetze-im-internet.de/stromstg/__3.html")
+        }
+        ElectricityUse::RailOrTrolleybus => (
+            "Stromsteuer, ermäßigt (Schiene, Oberleitungsbus)",
+            1_142,
+            "§ 9 Abs. 2 StromStG",
+            "https://www.gesetze-im-internet.de/stromstg/__9.html",
+        ),
+        ElectricityUse::ShorePower => (
+            "Stromsteuer, ermäßigt (Landstrom)",
+            50,
+            "§ 9 Abs. 3 StromStG",
+            "https://www.gesetze-im-internet.de/stromstg/__9.html",
+        ),
     };
     Ok(Rate {
-        value,
+        name,
+        value: milli(thousandths).normalize(),
         unit: Unit::CentPerKwh,
         law,
-        source: "gesetze-im-internet.de/stromstg, as last amended 2025-12-22, read 2026-12-11",
+        source: Source { title: "StromStG, last amended 2025-12-22", url, read: "2026-12-11" },
         reservation: None,
     })
 }
 
-/// The energy tax (Energiesteuer) on natural gas for heating, for a calendar year.
+/// The energy tax (Energiesteuer) on a fuel for heating, for a calendar year, per unit billed.
 ///
-/// Per kilowatt-hour of gross calorific value, as billed. Not the rate for gas as a motor fuel.
+/// Not the rate for motor fuels.
+///
+/// ```
+/// use abgaben::{Fuel, energy_tax};
+/// assert_eq!(energy_tax(2026, Fuel::NaturalGas)?.to_string(), "0.55 ct/kWh");
+/// assert_eq!(energy_tax(2026, Fuel::HeatingOil)?.to_string(), "6.135 ct/l");
+/// assert_eq!(energy_tax(2026, Fuel::LiquidGas)?.to_string(), "6.06 ct/kg");
+/// # Ok::<(), abgaben::Error>(())
+/// ```
 ///
 /// # Errors
 ///
 /// [`Error::NoData`] outside 2021–2027.
-pub fn gas_tax(year: i32) -> Result<Rate, Error> {
-    within("energy tax on natural gas", year, 2021, 2027)?;
+#[doc(alias = "Energiesteuer")]
+pub fn energy_tax(year: i32, fuel: Fuel) -> Result<Rate, Error> {
+    within("energy tax", year, 2021, 2027, NEXT)?;
+    let (name, thousandths, unit, law) = match fuel {
+        Fuel::NaturalGas => {
+            ("Energiesteuer Erdgas", 550, Unit::CentPerKwh, "§ 2 Abs. 3 Satz 1 Nr. 4 EnergieStG")
+        }
+        Fuel::HeatingOil => {
+            ("Energiesteuer Heizöl", 6_135, Unit::CentPerLitre, "§ 2 Abs. 3 Satz 1 Nr. 1 b EnergieStG")
+        }
+        Fuel::LiquidGas => {
+            ("Energiesteuer Flüssiggas", 6_060, Unit::CentPerKilogram, "§ 2 Abs. 3 Satz 1 Nr. 5 EnergieStG")
+        }
+    };
     Ok(Rate {
-        value: centi(55),
-        unit: Unit::CentPerKwh,
-        law: "§ 2 Abs. 3 Satz 1 Nr. 4 EnergieStG",
-        source: "gesetze-im-internet.de/energiestg, as last amended 2026-09-25, read 2026-12-11",
+        name,
+        value: milli(thousandths).normalize(),
+        unit,
+        law,
+        source: Source {
+            title: "EnergieStG, last amended 2026-09-25",
+            url: "https://www.gesetze-im-internet.de/energiestg/__2.html",
+            read: "2026-12-11",
+        },
         reservation: None,
     })
 }

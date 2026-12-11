@@ -4,7 +4,7 @@ export RUSTFLAGS := "-D warnings"
 default: ci
 
 # Everything CI gates on, runnable locally.
-ci: test lint no-std no-floats deny msrv package
+ci: test lint rates tools no-std no-floats deny msrv package site-build
 
 test:
     cargo test --all-features
@@ -15,6 +15,21 @@ lint:
     cargo fmt --all -- --check
     cargo clippy --all-targets --all-features
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
+
+# RATES.md and its copy on the website are generated: both must match the tables.
+rates:
+    cargo run -q --example rates | diff -u RATES.md -
+    diff -u RATES.md site/includes/rates.md
+
+# Write RATES.md and its copy on the website again after a change to a table.
+rates-write:
+    cargo run -q --example rates > RATES.md
+    cp RATES.md site/includes/rates.md
+
+# The source check's own tests, and: is every address on RATES.md watched? No network.
+tools:
+    python3 -I tools/test_check_sources.py
+    python3 -I tools/check_sources.py --offline
 
 no-std:
     cargo build --lib --target thumbv7em-none-eabihf --all-features
@@ -35,3 +50,11 @@ package:
 # The official pages against the figures held here. Needs the network.
 sources:
     python3 -I tools/check_sources.py
+
+# The website, served with live reload.
+site:
+    zola --root site serve
+
+# The website built with its internal links checked, as the Pages workflow builds it.
+site-build:
+    zola --root site build

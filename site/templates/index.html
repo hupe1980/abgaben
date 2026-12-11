@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": {{ config.title | json_encode | safe }},
+      "url": {{ (config.base_url ~ "/") | json_encode | safe }},
+      "description": {{ config.description | json_encode | safe }},
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": {{ config.extra.crate_name | json_encode | safe }},
+      "description": {{ config.description | json_encode | safe }},
+      "codeRepository": {{ config.extra.repository | json_encode | safe }},
+      "programmingLanguage": "Rust",
+      "runtimePlatform": "Rust {{ config.extra.msrv }} or newer",
+      "softwareVersion": {{ config.extra.version | json_encode | safe }},
+      "dateModified": {{ config.extra.reviewed | json_encode | safe }},
+      "license": ["https://spdx.org/licenses/MIT.html", "https://spdx.org/licenses/Apache-2.0.html"],
+      "url": {{ (config.base_url ~ "/") | json_encode | safe }},
+      "keywords": "Stromsteuer, Energiesteuer, KWKG-Umlage, Offshore-Netzumlage, § 19 StromNEV-Umlage, Aufschlag für besondere Netznutzung, Konzessionsabgabe, BEHG, CO₂-Preis, CO2KostAufG, Emissionsfaktor, Umlagen 2027, Rust, no_std"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {% for item in section.extra.faq %}{
+          "@type": "Question",
+          "name": {{ item.q | json_encode | safe }},
+          "acceptedAnswer": { "@type": "Answer", "text": {{ item.a | json_encode | safe }} }
+        }{% if not loop.last %},{% endif %}{% endfor %}
+      ]
+    }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <section class="hero">
+    <div class="hero-text">
+    <p class="eyebrow">Rust crate · German energy law · MIT or Apache-2.0</p>
+    <h1>German energy levies and taxes by year, <span class="accent">each with its law and source</span></h1>
+    <p class="lede">Stromsteuer, Energiesteuer, the levies on electricity, the ceilings of the Konzessionsabgabe and
+      the CO₂ price under the BEHG, from 2021 to 2027. Every figure carries its official name, its paragraph, a link
+      to the page it was read from and the day it was read.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md') }}">Get started</a>
+      <a class="btn" href="{{ get_url(path='@/docs/figures.md') }}">All figures</a>
+      <a class="btn" href="{{ config.extra.repository }}">GitHub</a>
+    </div>
+    <pre class="install"><code>cargo add abgaben</code></pre>
+    </div>
+    {%- set kwh = section.extra.kwh %}
+    <figure class="kwh" aria-labelledby="kwh-caption">
+      <figcaption id="kwh-caption"><strong>One kilowatt-hour, {{ kwh.year }}.</strong> What the state and the grid levies add to a household's electricity in {{ kwh.town }}, net.</figcaption>
+      <div class="bar" role="img" aria-label="{% for p in kwh.parts %}{{ p.name }} {{ p.value }} ct/kWh{% if not loop.last %}, {% endif %}{% endfor %}; {{ kwh.sum }} ct/kWh together">
+        {%- for p in kwh.parts %}<i style="flex: {{ p.value }}"></i>{% endfor -%}
+      </div>
+      <ol>
+        {%- for p in kwh.parts %}
+        <li><span>{{ p.name }}<small>{{ p.law }}</small></span><strong>{{ p.value }}</strong></li>
+        {%- endfor %}
+        <li class="sum"><span>Together</span><strong>{{ kwh.sum }} ct/kWh</strong></li>
+      </ol>
+      <p class="legend">The concession fee at its ceiling. Computed by <code>examples/household.rs</code>.</p>
+    </figure>
+  </section>
+
+  <ul class="stats" aria-label="At a glance">
+    {% for s in section.extra.stats %}<li><strong>{{ s.value }}</strong><span>{{ s.label }}</span></li>{% endfor %}
+  </ul>
+
+  <div class="split">
+    <section>
+      <h2 id="explain">Every figure explains itself</h2>
+      <p>Name, figure, unit and law in one line; the source and the reading date one field away.</p>
+{{ load_data(path="includes/snippet-rate.md", format="plain") | markdown | safe }}
+    </section>
+    <section>
+      <h2 id="error">A missing year is an error</h2>
+      <p>Never last year's figure. The error names the years held and when the next one comes.</p>
+{{ load_data(path="includes/snippet-error.md", format="plain") | markdown | safe }}
+    </section>
+  </div>
+
+  <section aria-labelledby="why">
+    <h2 id="why">Built for figures that end up on a bill</h2>
+    <div class="grid features">
+      <div class="card"><h3>Read from the publication</h3><p>Every figure comes from the law or the operators' page, never from another table. The tests hold each one a second time, typed from the source.</p></div>
+      <div class="card"><h3>Checked every week</h3><p>A script reads all {{ section.extra.stats[1].value }} official pages again and fails if one shows something else, or the day after a publication the crate waits for.</p></div>
+      <div class="card"><h3>Exact</h3><p>Decimals, never floats. A CO₂ cost that would have to be rounded is an error, not a number with its last digits missing.</p></div>
+      <div class="card"><h3>Honest about what may change</h3><p>A figure given ahead of its official publication carries a <code>reservation</code> that says why. There is one: the CO₂ price for sharing costs in 2027.</p></div>
+      <div class="card"><h3>The traps built in</h3><p>CO₂ per <em>billed</em> kilowatt-hour of gas, not per net calorific value; every stage of the CO₂ sale, not one price; the official name the levy had in that year.</p></div>
+      <div class="card"><h3>Anywhere</h3><p><code>no_std</code>, no allocation, no I/O, one dependency. From a billing server to a heat-pump controller or the browser. Optional <code>serde</code>.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="docs">
+    <h2 id="docs">Documentation</h2>
+    <div class="grid">
+      {% set docs = get_section(path="docs/_index.md") %}
+      {% for p in docs.pages %}
+      <a class="card card-link" href="{{ p.permalink }}"><h3>{{ p.title }}</h3><p>{{ p.description }}</p></a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-labelledby="faq" class="faq">
+    <h2 id="faq">Questions</h2>
+    {% for item in section.extra.faq %}
+    <details><summary>{{ item.q }}</summary><p>{{ item.a }}</p></details>
+    {% endfor %}
+  </section>
+
+  <section class="closing">
+    <h2>Put the right figure on the bill, with its source</h2>
+    <div class="cta">
+      <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md') }}">Get started</a>
+      <a class="btn" href="{{ config.extra.docs_rs }}">API reference</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

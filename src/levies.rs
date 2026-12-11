@@ -1,4 +1,4 @@
-use crate::{Decimal, Error, Rate, Unit, milli, row};
+use crate::{Decimal, Error, Rate, Source, Unit, milli};
 
 /// The group a kilowatt-hour falls into for the [`grid_use_surcharge`].
 ///
@@ -19,27 +19,102 @@ pub enum ConsumerGroup {
     Storage,
 }
 
-const KWKG: [(i32, u32); 5] = [(2023, 357), (2024, 275), (2025, 277), (2026, 446), (2027, 451)];
-const OFFSHORE: [(i32, u32); 5] = [(2023, 591), (2024, 656), (2025, 816), (2026, 941), (2027, 1_143)];
-/// Group A′. B′ and C′ have been 0.050 and 0.025 in every year held.
-const GRID_USE_A: [(i32, u32); 5] = [(2023, 417), (2024, 643), (2025, 1_558), (2026, 1_559), (2027, 2_027)];
+/// One year of a levy as the transmission system operators published it.
+struct Published {
+    year: i32,
+    thousandths: u32,
+    name: &'static str,
+    url: &'static str,
+}
 
-const RESERVATION_2027: &str = "published on 2026-10-26 subject to a federal grant for the transmission grid becoming law. \
-     The grant is in force (§ 24d EnWG); on 2026-12-11 the operators still showed this rate but had not confirmed it as final";
+/// Rows of `year = thousandths of a cent`, under the name and page address the levy had in those years.
+macro_rules! published {
+    ($($name:literal at $page:literal { $($year:literal = $value:literal),+ })+) => {
+        &[$($(Published {
+            year: $year,
+            thousandths: $value,
+            name: $name,
+            url: concat!(
+                "https://www.netztransparenz.de/de-de/Erneuerbare-Energien-und-Umlagen/", $page, $year
+            ),
+        }),+),+]
+    };
+}
+
+const CHP: &[Published] = published! {
+    "KWKG-Umlage" at "KWKG/KWKG-Umlage/KWKG-Umlagen-%C3%9Cbersicht/KWKG-Umlage-" {
+        2023 = 357, 2024 = 275, 2025 = 277, 2026 = 446, 2027 = 451
+    }
+};
+
+const OFFSHORE: &[Published] = published! {
+    "Offshore-Netzumlage" at
+    "Sonstige-Umlagen/Offshore-Netzumlage/Offshore-Netzumlagen-%C3%9Cbersicht/Offshore-Netzumlage-" {
+        2023 = 591, 2024 = 656, 2025 = 816, 2026 = 941, 2027 = 1_143
+    }
+};
+
+/// Group A′. B′ and C′ have been 0.050 and 0.025 in every year held.
+const GRID_USE_A: &[Published] = published! {
+    "§ 19 StromNEV-Umlage" at
+    "Sonstige-Umlagen/Aufschlag-f%C3%BCr-besondere-Netznutzung-19-StromNEV-Umlage/%C3%9Cbersicht-Aufschlag-f%C3%BCr-besondere-Netznutzung/-19-StromNEV-Umlage-" {
+        2023 = 417, 2024 = 643
+    }
+    "Aufschlag für besondere Netznutzung" at
+    "Sonstige-Umlagen/Aufschlag-f%C3%BCr-besondere-Netznutzung-19-StromNEV-Umlage/%C3%9Cbersicht-Aufschlag-f%C3%BCr-besondere-Netznutzung/Aufschlag-f%C3%BCr-besondere-Netznutzung-" {
+        2025 = 1_558, 2026 = 1_559, 2027 = 2_027
+    }
+};
+
+fn published(what: &'static str, table: &[Published], year: i32, law: &'static str) -> Result<Rate, Error> {
+    let row = table.iter().find(|row| row.year == year).ok_or(Error::NoData {
+        what,
+        year,
+        first: table.first().map_or(0, |row| row.year),
+        last: table.last().map_or(0, |row| row.year),
+        next: "the operators publish a year by 25 October of the year before",
+    })?;
+    Ok(Rate {
+        name: row.name,
+        value: milli(row.thousandths),
+        unit: Unit::CentPerKwh,
+        law,
+        source: Source {
+            title: "netztransparenz.de, transmission system operators",
+            url: row.url,
+            read: "2026-12-11",
+        },
+        reservation: None,
+    })
+}
+
+/// The three levies on a kilowatt-hour of electricity in a calendar year, so that none is forgotten:
+/// [`chp_levy`], [`offshore_levy`] and [`grid_use_surcharge`].
+///
+/// ```
+/// use abgaben::{ConsumerGroup, Decimal, levies};
+/// use rust_decimal_macros::dec;
+/// let levies = levies(2027, ConsumerGroup::A)?;
+/// assert_eq!(levies.iter().map(|levy| levy.value).sum::<Decimal>(), dec!(3.621));
+/// # Ok::<(), abgaben::Error>(())
+/// ```
+///
+/// # Errors
+///
+/// [`Error::NoData`] outside 2023–2027.
+#[doc(alias = "Umlagen")]
+pub fn levies(year: i32, group: ConsumerGroup) -> Result<[Rate; 3], Error> {
+    Ok([chp_levy(year)?, offshore_levy(year)?, grid_use_surcharge(year, group)?])
+}
 
 /// The CHP levy (KWKG-Umlage) for a calendar year, for consumption without a privilege.
 ///
 /// # Errors
 ///
 /// [`Error::NoData`] outside 2023–2027.
+#[doc(alias = "KWKG-Umlage")]
 pub fn chp_levy(year: i32) -> Result<Rate, Error> {
-    Ok(Rate {
-        value: milli(row("CHP levy", &KWKG, year)?),
-        unit: Unit::CentPerKwh,
-        law: "§ 12 EnFG, § 26 KWKG",
-        source: "transmission system operators, netztransparenz.de, KWKG-Umlage of that year, read 2026-12-11",
-        reservation: None,
-    })
+    published("CHP levy", CHP, year, "§ 12 EnFG, § 26 KWKG")
 }
 
 /// The offshore grid levy (Offshore-Netzumlage) for a calendar year, for consumption without a privilege.
@@ -47,37 +122,34 @@ pub fn chp_levy(year: i32) -> Result<Rate, Error> {
 /// # Errors
 ///
 /// [`Error::NoData`] outside 2023–2027.
+#[doc(alias = "Offshore-Netzumlage")]
 pub fn offshore_levy(year: i32) -> Result<Rate, Error> {
-    Ok(Rate {
-        value: milli(row("offshore grid levy", &OFFSHORE, year)?),
-        unit: Unit::CentPerKwh,
-        law: "§ 12 EnFG, § 17f EnWG",
-        source: "transmission system operators, netztransparenz.de, Offshore-Netzumlage of that year, read 2026-12-11",
-        reservation: None,
-    })
+    published("offshore grid levy", OFFSHORE, year, "§ 12 EnFG, § 17f EnWG")
 }
 
 /// The surcharge for special grid use (Aufschlag für besondere Netznutzung, until 2024 § 19 StromNEV-Umlage).
 ///
-/// The rate for 2024 is the one in force, raised in December 2023, not the one first published.
-/// The rate for 2027 carries a [`reservation`](Rate::reservation).
+/// The rate for 2024 is the one in force, raised in December 2023, not the one first published. The rate for
+/// 2027 was first published under a condition, the federal grant for the transmission grid. The operators'
+/// final tariffs of 2026-12-07 include the grant, so it stands.
 ///
 /// # Errors
 ///
 /// [`Error::NoData`] outside 2023–2027.
+#[doc(alias = "Aufschlag für besondere Netznutzung")]
+#[doc(alias = "StromNEV-Umlage")]
 pub fn grid_use_surcharge(year: i32, group: ConsumerGroup) -> Result<Rate, Error> {
-    let a = row("surcharge for special grid use", &GRID_USE_A, year)?;
+    let law =
+        if year < 2025 { "§ 19 Abs. 2 StromNEV" } else { "§ 19 Abs. 2 StromNEV, BNetzA BK8-24-001-A" };
+    let a = published("surcharge for special grid use", GRID_USE_A, year, law)?;
     Ok(Rate {
         value: match group {
-            ConsumerGroup::A => milli(a),
+            ConsumerGroup::A => a.value,
             ConsumerGroup::B => milli(50),
             ConsumerGroup::C => milli(25),
             ConsumerGroup::Storage => Decimal::ZERO,
         },
-        unit: Unit::CentPerKwh,
-        law: if year < 2025 { "§ 19 Abs. 2 StromNEV" } else { "§ 19 Abs. 2 StromNEV, BNetzA BK8-24-001-A" },
-        source: "transmission system operators, netztransparenz.de, surcharge of that year, read 2026-12-11",
-        reservation: if year == 2027 && group == ConsumerGroup::A { Some(RESERVATION_2027) } else { None },
+        ..a
     })
 }
 
@@ -85,8 +157,8 @@ pub fn grid_use_surcharge(year: i32, group: ConsumerGroup) -> Result<Rate, Error
 mod tests {
     #[test]
     fn tables_have_no_gaps() {
-        for table in [super::KWKG, super::OFFSHORE, super::GRID_USE_A] {
-            assert!(table.windows(2).all(|w| w[0].0 + 1 == w[1].0));
+        for table in [super::CHP, super::OFFSHORE, super::GRID_USE_A] {
+            assert!(table.windows(2).all(|w| w[0].year + 1 == w[1].year));
         }
     }
 }

@@ -1,4 +1,4 @@
-use crate::{Rate, Unit, centi};
+use crate::{Rate, Source, Unit, centi};
 
 /// The size of a municipality, by the population figure its state's statistical office publishes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -69,6 +69,7 @@ pub enum ConcessionFee {
 /// let cap = concession_fee_cap(ConcessionFee::Electricity(Municipality::with_population(80_000)));
 /// assert_eq!(cap.to_string(), "1.59 ct/kWh");
 /// ```
+#[doc(alias = "Konzessionsabgabe")]
 #[must_use]
 pub const fn concession_fee_cap(fee: ConcessionFee) -> Rate {
     use ConcessionFee as F;
@@ -106,10 +107,15 @@ pub const fn concession_fee_cap(fee: ConcessionFee) -> Rate {
         F::GasSpecialContract => (3, "§ 2 Abs. 3 Nr. 2 KAV"),
     };
     Rate {
+        name: "Konzessionsabgabe, Höchstbetrag",
         value: centi(hundredths),
         unit: Unit::CentPerKwh,
         law,
-        source: "gesetze-im-internet.de/kav, as last amended 2025-12-18, read 2026-12-11",
+        source: Source {
+            title: "KAV, last amended 2025-12-18",
+            url: "https://www.gesetze-im-internet.de/kav/__2.html",
+            read: "2026-12-11",
+        },
         reservation: None,
     }
 }

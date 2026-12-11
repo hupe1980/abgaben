@@ -35,13 +35,78 @@ fn sum_of_the_levies_matches_the_trade_press() {
     assert_eq!(sum(2027) - sum(2026), dec!(0.675));
 }
 
+/// Every figure of every year held.
+fn all_figures() -> Vec<(i32, Rate)> {
+    use ConsumerGroup::*;
+    let mut all = Vec::new();
+    for year in 2021..=2027 {
+        let mut add = |rate: Result<Rate, Error>| all.extend(rate.ok().map(|r| (year, r)));
+        for group in [A, B, C, Storage] {
+            for rate in levies(year, group).into_iter().flatten() {
+                add(Ok(rate));
+            }
+        }
+        for usage in [ElectricityUse::Ordinary, ElectricityUse::RailOrTrolleybus, ElectricityUse::ShorePower]
+        {
+            add(electricity_tax(year, usage));
+        }
+        for fuel in [Fuel::NaturalGas, Fuel::HeatingOil, Fuel::LiquidGas] {
+            add(energy_tax(year, fuel));
+            add(emission_factor(year, fuel));
+            add(carbon_cost(year, fuel, dec!(65)));
+        }
+        add(carbon_price_for_cost_sharing(year));
+        match carbon_price(year).unwrap() {
+            CarbonPrice::Fixed(rate) => add(Ok(rate)),
+            CarbonPrice::Auction { min, max, result, sale, later, .. } => {
+                for rate in [Some(min), Some(max), result, Some(sale), Some(later)].into_iter().flatten() {
+                    add(Ok(rate));
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+    all.push((2027, concession_fee_cap(ConcessionFee::ElectricityOffPeak)));
+    all
+}
+
 #[test]
-fn only_the_open_rate_carries_a_reservation() {
-    for year in 2023..=2027 {
-        assert!(chp_levy(year).unwrap().reservation.is_none());
-        assert!(offshore_levy(year).unwrap().reservation.is_none());
-        assert_eq!(grid_use_surcharge(year, ConsumerGroup::A).unwrap().reservation.is_some(), year == 2027);
-        assert!(grid_use_surcharge(year, ConsumerGroup::B).unwrap().reservation.is_none());
+fn every_figure_explains_itself() {
+    let all = all_figures();
+    assert!(all.len() > 100);
+    for (year, rate) in all {
+        assert!(!rate.name.is_empty() && rate.law.contains(['§', 'A']), "{year} {rate:#}");
+        assert!(!rate.source.title.is_empty() && rate.source.url.starts_with("https://"), "{year} {rate:#}");
+        assert!(
+            rate.source.url.is_ascii() && !rate.source.url.contains(' '),
+            "ready to open: {year} {rate:#}"
+        );
+        let date: Vec<_> =
+            rate.source.read.split('-').map(|part| (part.len(), part.parse::<u32>())).collect();
+        assert!(matches!(date[..], [(4, Ok(2026..)), (2, Ok(1..=12)), (2, Ok(1..=31))]), "{year} {rate:#}");
+    }
+}
+
+#[test]
+fn only_the_figure_ahead_of_its_publication_carries_a_reservation() {
+    let open: Vec<_> = all_figures().into_iter().filter(|(_, rate)| rate.reservation.is_some()).collect();
+    assert_eq!(open, [(2027, carbon_price_for_cost_sharing(2027).unwrap())]);
+}
+
+#[test]
+fn names_follow_the_year() {
+    let name = |year| grid_use_surcharge(year, ConsumerGroup::B).unwrap().name;
+    assert_eq!([name(2023), name(2024)], ["§ 19 StromNEV-Umlage"; 2]);
+    assert_eq!([name(2025), name(2027)], ["Aufschlag für besondere Netznutzung"; 2]);
+    let url = grid_use_surcharge(2024, ConsumerGroup::A).unwrap().source.url;
+    assert!(url.ends_with("/-19-StromNEV-Umlage-2024"), "{url}");
+}
+
+#[test]
+fn levies_returns_the_three_in_one_go() {
+    for group in [ConsumerGroup::A, ConsumerGroup::C] {
+        let each = [chp_levy(2026), offshore_levy(2026), grid_use_surcharge(2026, group)].map(Result::unwrap);
+        assert_eq!(levies(2026, group).unwrap(), each);
     }
 }
 
@@ -55,7 +120,10 @@ fn taxes_as_in_the_law() {
             dec!(11.42) / dec!(10)
         );
         assert_eq!(electricity_tax(year, ElectricityUse::ShorePower).unwrap().value, dec!(0.50) / dec!(10));
-        assert_eq!(gas_tax(year).unwrap().value, dec!(5.50) / dec!(10));
+        let heating = |fuel| energy_tax(year, fuel).unwrap().to_string();
+        assert_eq!(heating(Fuel::NaturalGas), "0.55 ct/kWh"); // 5,50 EUR je MWh
+        assert_eq!(heating(Fuel::HeatingOil), "6.135 ct/l"); // 61,35 EUR je 1 000 l
+        assert_eq!(heating(Fuel::LiquidGas), "6.06 ct/kg"); // 60,60 EUR je 1 000 kg
     }
 }
 
@@ -88,44 +156,93 @@ fn carbon_prices_as_in_the_law() {
         assert_eq!(rate.value, price.into());
         assert_eq!(carbon_price_for_cost_sharing(year).unwrap().value, price.into());
     }
-    for (year, after) in [(2026, 68), (2027, 71)] {
-        let CarbonPrice::Auction { min, max, sale } = carbon_price(year).unwrap() else { panic!("{year}") };
-        assert_eq!([min.value, max.value, sale.value], [dec!(55), dec!(65), after.into()]);
+    // DEHSt: all eleven auctions of 2026 ended at 65 EUR; those of 2027 have not begun.
+    for (year, cleared, after, next_year) in [(2026, Some(dec!(65)), 68, 70), (2027, None, 71, 73)] {
+        let CarbonPrice::Auction { min, max, result, sale, later, .. } = carbon_price(year).unwrap() else {
+            panic!("{year}")
+        };
+        assert_eq!([min.value, max.value], [dec!(55), dec!(65)]);
+        assert_eq!([sale.value, later.value], [after.into(), next_year.into()]);
+        assert_eq!(result.map(|rate| rate.value), cleared);
     }
+    assert_eq!(carbon_price_for_cost_sharing(2027).unwrap().value, dec!(65));
     assert_eq!(carbon_price_for_cost_sharing(2026).unwrap().value, (dec!(55) + dec!(65)) / dec!(2));
 }
 
 #[test]
-fn gas_emissions_follow_the_ordinance() {
+fn emissions_follow_the_ordinances() {
     for year in 2021..=2027 {
-        let per_gj = if year < 2023 { dec!(0.056) } else { dec!(0.0558) };
-        assert_eq!(gas_emission_factor(year).unwrap().value, dec!(3.6) * dec!(0.903) * per_gj, "{year}");
+        // The ordinances' table: conversion × calorific value × emission value.
+        let (gas, liquid) = if year < 2023 {
+            (dec!(3.2508) * dec!(0.056), dec!(45.7) * dec!(0.0663))
+        } else {
+            (dec!(3.2508) * dec!(0.0558), dec!(46.0) * dec!(0.0655))
+        };
+        let oil = dec!(0.845) * dec!(42.8) * dec!(0.074);
+        for (fuel, factor, unit, cost_unit) in [
+            (Fuel::NaturalGas, gas, "kg/kWh", "ct/kWh"),
+            (Fuel::HeatingOil, oil, "kg/l", "ct/l"),
+            (Fuel::LiquidGas, liquid, "kg/kg", "ct/kg"),
+        ] {
+            let held = emission_factor(year, fuel).unwrap();
+            assert_eq!((held.value, held.unit.to_string().as_str()), (factor, unit), "{year}");
+            let cost = carbon_cost(year, fuel, dec!(45)).unwrap();
+            assert_eq!(
+                (cost.value, cost.unit.to_string().as_str()),
+                (dec!(4.5) * factor, cost_unit),
+                "{year}"
+            );
+        }
     }
-    assert_eq!(carbon_cost_of_gas(dec!(45), 2024).unwrap().round_dp(4), dec!(0.8163));
-    assert_eq!(carbon_cost_of_gas(dec!(0), 2024).unwrap(), dec!(0));
-    assert_eq!(carbon_cost_of_gas(dec!(-1), 2024), Err(Error::InvalidPrice));
-    // No panic at the edge of the number type; the answer is an error or a number.
-    let _ = carbon_cost_of_gas(Decimal::MAX, 2024);
+    assert_eq!(dec!(3.6) * dec!(0.903), dec!(3.2508));
+}
+
+#[test]
+fn a_cost_is_exact_or_an_error() {
+    let cost = |price| carbon_cost(2026, Fuel::NaturalGas, price).map(|rate| rate.value);
+    assert_eq!(cost(dec!(65)), Ok(dec!(1.17906516)));
+    assert_eq!(cost(dec!(64.987654321)), Ok(dec!(1.178841216000223944)));
+    assert_eq!(cost(dec!(0)), Ok(dec!(0)));
+    assert_eq!(cost(dec!(0.00)), Ok(dec!(0)));
+    // Trailing zeros are not digits.
+    assert_eq!(cost(dec!(65.00000000000000000000000000)), Ok(dec!(1.17906516)));
+    for price in [
+        dec!(-0.01),
+        Decimal::MIN,
+        Decimal::MAX,
+        dec!(65.1234567890123456789012345),
+        dec!(0.0000000000000000000000000001),
+    ] {
+        assert_eq!(cost(price), Err(Error::InvalidPrice), "{price}");
+    }
 }
 
 #[test]
 fn a_missing_year_is_an_error_that_names_the_years_held() {
     for year in [i32::MIN, 0, 2020, 2028, i32::MAX] {
         assert!(electricity_tax(year, ElectricityUse::Ordinary).is_err());
-        assert!(gas_tax(year).is_err());
+        assert!(levies(year, ConsumerGroup::A).is_err());
         assert!(chp_levy(year).is_err());
         assert!(offshore_levy(year).is_err());
         assert!(grid_use_surcharge(year, ConsumerGroup::Storage).is_err());
         assert!(carbon_price(year).is_err());
         assert!(carbon_price_for_cost_sharing(year).is_err());
-        assert!(gas_emission_factor(year).is_err());
-        assert!(carbon_cost_of_gas(dec!(55), year).is_err());
+        for fuel in [Fuel::NaturalGas, Fuel::HeatingOil, Fuel::LiquidGas] {
+            assert!(energy_tax(year, fuel).is_err());
+            assert!(emission_factor(year, fuel).is_err());
+            assert!(carbon_cost(year, fuel, dec!(55)).is_err());
+        }
     }
+    // Before the first year a hint about the next publication would not help.
     assert_eq!(
-        chp_levy(2028).unwrap_err().to_string(),
-        "no CHP levy for 2028: this version holds 2023 to 2027"
+        chp_levy(2022).unwrap_err().to_string(),
+        "no CHP levy for 2022: this version holds 2023 to 2027"
     );
-    assert!(carbon_price_for_cost_sharing(2027).is_err());
+    assert_eq!(
+        carbon_price_for_cost_sharing(2028).unwrap_err().to_string(),
+        "no CO₂ price for cost sharing for 2028: this version holds 2021 to 2027; \
+         the Umweltbundesamt publishes a year at the latest ten working days before it begins"
+    );
 }
 
 #[cfg(feature = "serde")]
@@ -134,6 +251,9 @@ fn json_keeps_decimals_exact() {
     let json = serde_json::to_value(chp_levy(2026).unwrap()).unwrap();
     assert_eq!(json["value"], "0.446");
     assert_eq!(json["unit"], "cent_per_kwh");
+    assert_eq!(json["name"], "KWKG-Umlage");
+    assert_eq!(json["source"]["read"], "2026-12-11");
+    assert_eq!(serde_json::to_string(&Fuel::HeatingOil).unwrap(), r#""heating_oil""#);
     let fee = ConcessionFee::Gas(Municipality::UpTo25k);
     let text = serde_json::to_string(&fee).unwrap();
     assert_eq!(text, r#"{"gas":"up_to_25000"}"#);

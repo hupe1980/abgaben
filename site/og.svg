@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#14161a"/>
+  <rect x="80" y="86" width="96" height="96" rx="21" fill="#0f766e"/>
+  <path d="M135.5 98 107 140h19.5l-6 30 28.5-42h-19.5z" fill="#fff"/>
+  <text x="200" y="160" font-family="Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="#fbfbfa">abgaben</text>
+  <text x="80" y="300" font-family="Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#fbfbfa">German energy levies and taxes by year</text>
+  <text x="80" y="372" font-family="Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#2dd4bf">— in Rust, each with its law and source</text>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="28" fill="#a1a1aa">
+    <text x="80" y="470">Stromsteuer · Energiesteuer · KWKG · Offshore · § 19 StromNEV · BEHG</text>
+    <text x="80" y="520">no_std · exact decimals · checked against the official pages every week</text>
+  </g>
+  <g>
+    <rect x="80" y="560" width="212" height="14" fill="#2dd4bf"/>
+    <rect x="296" y="560" width="46" height="14" fill="#2dd4bf" opacity="0.55"/>
+    <rect x="346" y="560" width="118" height="14" fill="#2dd4bf"/>
+    <rect x="468" y="560" width="209" height="14" fill="#2dd4bf" opacity="0.55"/>
+    <rect x="681" y="560" width="164" height="14" fill="#2dd4bf"/>
+  </g>
+</svg>

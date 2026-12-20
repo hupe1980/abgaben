@@ -22,19 +22,32 @@ fn table(title: &str, rows: Vec<(&str, Figure)>) {
     print!("| | Unit |");
     (FIRST..=LAST).for_each(|year| print!(" {year} |"));
     println!(" Law |\n|---|---|{}---|", "--:|".repeat((FIRST..=LAST).count()));
-    let mut notes = Vec::new();
+    // One note per reservation, naming every figure it covers.
+    let mut notes: Vec<(&str, Vec<String>)> = Vec::new();
     for (detail, figure) in rows {
-        let latest = (FIRST..=LAST).rev().find_map(&figure).expect("every row holds a figure");
+        // Name and law of the newest settled figure: a figure under reservation may follow another provision.
+        let years = || (FIRST..=LAST).rev().filter_map(&figure);
+        let mut settled = years().filter(|rate| rate.reservation.is_none());
+        let latest = settled.next().or_else(|| years().next()).expect("every row holds a figure");
         let name = if detail.is_empty() { latest.name.into() } else { format!("{}, {detail}", latest.name) };
         print!("| {name} | {} |", latest.unit);
         for year in FIRST..=LAST {
             let rate = figure(year);
             print!(" {} |", rate.as_ref().map_or("–".into(), linked));
-            notes.extend(rate.and_then(|r| r.reservation).map(|why| format!("\\* {name} {year}: {why}.")));
+            if let Some(rate) = rate.filter(|rate| rate.reservation.is_some()) {
+                let why = rate.reservation.unwrap_or_default();
+                let what = format!("{name} {year} ({})", rate.law);
+                match notes.iter_mut().find(|(reason, _)| *reason == why) {
+                    Some((_, figures)) => figures.push(what),
+                    None => notes.push((why, vec![what])),
+                }
+            }
         }
         println!(" {} |", latest.law);
     }
-    notes.iter().for_each(|note| println!("\n{note}"));
+    for (why, figures) in notes {
+        println!("\n\\* {}: {why}.", figures.join("; "));
+    }
 }
 
 fn stage(pick: fn(CarbonPrice) -> Option<Rate>) -> Figure {
@@ -80,6 +93,9 @@ fn main() {
             ("", tax(Fuel::HeatingOil)),
             ("", tax(Fuel::LiquidGas)),
         ],
+    );
+    println!(
+        "\nIn 2027 the reduced rate for rail and trolleybuses does not apply: they pay the ordinary rate."
     );
 
     table(

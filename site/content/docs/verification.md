@@ -2,7 +2,7 @@
 title = "Verification"
 description = "How abgaben's figures are read from the publication, typed twice, checked weekly against the official pages, and when new figures are published."
 weight = 80
-updated = 2026-12-11
+updated = 2026-12-20
 
 [extra]
 search_title = "How abgaben verifies German energy levies and taxes"
@@ -14,19 +14,20 @@ A figure on a bill must be the published one. abgaben makes that checkable four 
 
 Every figure comes from the law on [gesetze-im-internet.de](https://www.gesetze-im-internet.de), the
 transmission system operators' page on [netztransparenz.de](https://www.netztransparenz.de), or the
-[Deutsche Emissionshandelsstelle](https://www.dehst.de). Never from another table: trade press and price
+[Deutsche Emissionshandelsstelle](https://www.dehst.de); a law passed but not yet promulgated, from the
+[Bundesrat](https://www.bundesrat.de)'s Drucksache. Never from another table: trade press and price
 comparison sites may confirm a figure, never supply it. Each `Rate` names its page and the day it was read.
 
 ## Typed twice {#tests}
 
 The tables in the library and the tests hold every figure separately, each typed from the publication. A typo
 has to happen twice, the same way, to go unnoticed. Further tests check that every figure has a name, a law, an
-`https` source and a reading date, that only the one figure ahead of its publication carries a reservation, and
+`https` source and a reading date, that only the figures ahead of their publication carry a reservation, and
 that a CO₂ cost is exact or an error.
 
 ## Read again every week {#sources}
 
-A script, `tools/check_sources.py`, opens all 27 official pages every Monday and looks for each figure in the
+A script, `tools/check_sources.py`, opens all 30 official pages every Monday and looks for each figure in the
 text, in the page's own wording: `Höhe von 0,451 ct/kWh`, `20,50 Euro für eine Megawattstunde`. It fails if a
 page shows something else, cannot be read, or shows a reservation again. It also fails if a page the
 [figures](@/docs/figures.md) link to is not watched, or not served over `https`.

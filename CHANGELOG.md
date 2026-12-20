@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-20)
+
+The law of 2027. No API change.
+
+### Changed
+
+- `electricity_tax(2027, Ordinary | RailOrTrolleybus)` is 0.1 ct/kWh (§ 16 StromStG, Haushaltsbegleitgesetz 2027),
+  with a reservation until promulgation. Shore power and 2026 are unchanged; 2028 is refused.
+- `carbon_price_for_cost_sharing(2027)` is 65 EUR/t without reservation, as the Umweltbundesamt published it.
+- The CO₂ corridor and the BEHV prices cite BGBl. 2026 I Nr. 359.
+
 ## 0.2.0 (2026-12-11)
 
 A hard cut: every figure now explains itself, and the CO₂ part covers heating oil and liquid gas.

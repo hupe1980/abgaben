@@ -23,7 +23,7 @@
       "dateModified": {{ config.extra.reviewed | json_encode | safe }},
       "license": ["https://spdx.org/licenses/MIT.html", "https://spdx.org/licenses/Apache-2.0.html"],
       "url": {{ (config.base_url ~ "/") | json_encode | safe }},
-      "keywords": "Stromsteuer, Energiesteuer, KWKG-Umlage, Offshore-Netzumlage, § 19 StromNEV-Umlage, Aufschlag für besondere Netznutzung, Konzessionsabgabe, BEHG, CO₂-Preis, CO2KostAufG, Emissionsfaktor, Umlagen 2027, Rust, no_std"
+      "keywords": "Stromsteuer, Energiesteuer, KWKG-Umlage, Offshore-Netzumlage, § 19 StromNEV-Umlage, Aufschlag für besondere Netznutzung, Konzessionsabgabe, BEHG, CO₂-Preis, CO2KostAufG, Emissionsfaktor, Stromsteuer 2027, Stromsteuersenkung, Haushaltsbegleitgesetz 2027, Umlagen 2027, Rust, no_std"
     },
     {
       "@type": "FAQPage",
@@ -64,11 +64,11 @@
       </div>
       <ol>
         {%- for p in kwh.parts %}
-        <li><span>{{ p.name }}<small>{{ p.law }}</small></span><strong>{{ p.value }}</strong></li>
+        <li><span>{{ p.name }}{% if p.name == kwh.reserved %} *{% endif %}<small>{{ p.law }}</small></span><strong>{{ p.value }}</strong></li>
         {%- endfor %}
         <li class="sum"><span>Together</span><strong>{{ kwh.sum }} ct/kWh</strong></li>
       </ol>
-      <p class="legend">The concession fee at its ceiling. Computed by <code>examples/household.rs</code>.</p>
+      <p class="legend">The concession fee at its ceiling. Computed by <code>examples/household.rs</code>.{% if kwh.reserved %} * {{ kwh.note }}{% endif %}</p>
     </figure>
   </section>
 
@@ -95,7 +95,7 @@
       <div class="card"><h3>Read from the publication</h3><p>Every figure comes from the law or the operators' page, never from another table. The tests hold each one a second time, typed from the source.</p></div>
       <div class="card"><h3>Checked every week</h3><p>A script reads all {{ section.extra.stats[1].value }} official pages again and fails if one shows something else, or the day after a publication the crate waits for.</p></div>
       <div class="card"><h3>Exact</h3><p>Decimals, never floats. A CO₂ cost that would have to be rounded is an error, not a number with its last digits missing.</p></div>
-      <div class="card"><h3>Honest about what may change</h3><p>A figure given ahead of its official publication carries a <code>reservation</code> that says why. There is one: the CO₂ price for sharing costs in 2027.</p></div>
+      <div class="card"><h3>Honest about what may change</h3><p>A figure given ahead of its publication, or from a law not yet promulgated, carries a <code>reservation</code> that says why.</p></div>
       <div class="card"><h3>The traps built in</h3><p>CO₂ per <em>billed</em> kilowatt-hour of gas, not per net calorific value; every stage of the CO₂ sale, not one price; the official name the levy had in that year.</p></div>
       <div class="card"><h3>Anywhere</h3><p><code>no_std</code>, no allocation, no I/O, one dependency. From a billing server to a heat-pump controller or the browser. Optional <code>serde</code>.</p></div>
     </div>

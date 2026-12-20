@@ -2,7 +2,7 @@
 title = "Answers and errors"
 description = "What abgaben returns: Rate with name, value, unit, law, source and reservation; the two errors; JSON with serde."
 weight = 70
-updated = 2026-12-11
+updated = 2026-12-20
 
 [extra]
 search_title = "Rate, Source and Error: the abgaben API"
@@ -39,8 +39,8 @@ Put `source.url` next to the figure in your own interface, and a reader can chec
 ## Reservation {#reservation}
 
 `reservation` is `None` for a figure that is published and final. It is `Some(why)` for a figure that may still
-change. In this version there is one: the CO₂ price for sharing costs in 2027, which follows from the law and
-the published auction results but which the Umweltbundesamt has not yet published itself.
+change: calculated ahead of its publication, or taken from a law passed but not yet promulgated, such as the
+[Stromsteuer of 2027](@/docs/electricity.md#tax). The text says which.
 
 Decide what your program does with it: show it, ask for confirmation, or refuse to bill. A test of your own that
 fails when a reservation appears is one line:

@@ -7,12 +7,14 @@ template = "index.html"
 [extra.kwh]
 year = 2027
 town = "a town of 80,000"
-sum = "7.261"
+sum = "5.311"
+reserved = "Stromsteuer"
+note = "Passed, not yet promulgated."
 
 [[extra.kwh.parts]]
 name = "Stromsteuer"
-law = "§ 3 StromStG"
-value = "2.05"
+law = "§ 16 Abs. 2 StromStG"
+value = "0.1"
 
 [[extra.kwh.parts]]
 name = "KWKG-Umlage"
@@ -39,7 +41,7 @@ value = "7"
 label = "years, 2021 to 2027"
 
 [[extra.stats]]
-value = "27"
+value = "30"
 label = "official pages read again every week"
 
 [[extra.stats]]
@@ -52,7 +54,11 @@ label = "dependency, no_std, no allocation"
 
 [[extra.faq]]
 q = "What is the Stromsteuer in 2027?"
-a = "2.05 ct/kWh (20.50 EUR per MWh, § 3 StromStG), net of value added tax. Rail and trolley buses pay 1.142 ct/kWh, shore power for ships 0.05 ct/kWh (§ 9 Abs. 2 and 3 StromStG). abgaben returns it with electricity_tax(2027, ElectricityUse::Ordinary)."
+a = "0.1 ct/kWh (1 EUR per MWh, the EU minimum), net, for 2027 only (§ 16 StromStG, Haushaltsbegleitgesetz 2027). It applies to households and businesses alike; rail and trolley buses pay the same, shore power stays at 0.05 ct/kWh. In 2026 it is 2.05 ct/kWh (§ 3 StromStG). abgaben: electricity_tax(2027, ElectricityUse::Ordinary), with a reservation until the law is promulgated."
+
+[[extra.faq]]
+q = "How is a bill spanning 2026 and 2027 taxed?"
+a = "Each part at its year's rate: 2.05 ct/kWh for 2026, 0.1 ct/kWh for 2027. The bill shows both rates in ct/kWh; without a meter reading on 1 January the consumption is split by time, weighted by season (§ 118 Abs. 55 EnWG)."
 
 [[extra.faq]]
 q = "How high are the levies on electricity in 2027?"
@@ -64,7 +70,7 @@ a = "Certificates are auctioned within a corridor of 55 to 65 EUR per tonne (§ 
 
 [[extra.faq]]
 q = "Which CO₂ price do landlord and tenant share by?"
-a = "The price in § 4 CO2KostAufG: the fixed price up to 2025, 60 EUR for 2026 (the middle of the corridor), and from 2027 the average of the auctions from July to November of the year before, which the Umweltbundesamt publishes. All auctions of 2026 ended at 65 EUR, so the price for 2027 is 65 EUR; abgaben marks it with a reservation until the Umweltbundesamt has published it."
+a = "The price in § 4 CO2KostAufG: the fixed price up to 2025, 60 EUR for 2026 (the middle of the corridor), and from 2027 the average of the auctions from July to November of the year before, which the Umweltbundesamt publishes: 65 EUR for 2027. abgaben: carbon_price_for_cost_sharing(year)."
 
 [[extra.faq]]
 q = "How much CO₂ is in a kilowatt-hour of natural gas?"

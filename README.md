@@ -25,7 +25,9 @@ use rust_decimal_macros::dec;
 fn main() -> Result<(), abgaben::Error> {
     // Name, figure, unit and law in one line.
     let tax = electricity_tax(2027, ElectricityUse::Ordinary)?;
-    assert_eq!(format!("{tax:#}"), "Stromsteuer: 2.05 ct/kWh (§ 3 StromStG)");
+    assert_eq!(format!("{tax:#}"), "Stromsteuer: 0.1 ct/kWh (§ 16 Abs. 2 StromStG)");
+    // Passed by both chambers, not yet in the Federal Law Gazette: the answer says so.
+    assert!(tax.reservation.is_some());
 
     // The three levies on a household's kilowatt-hour, each with its source.
     for levy in levies(2027, ConsumerGroup::A)? {
@@ -65,7 +67,7 @@ fn main() -> Result<(), abgaben::Error> {
   day after a publication that the crate is waiting for.
 - **Small.** `no_std`, no allocation, no I/O, one dependency (`rust_decimal`). Optional `serde`.
 
-## Three traps it keeps you out of
+## Four traps it keeps you out of
 
 - **Gas is billed by gross calorific value, but the CO₂ factor refers to the net one.** Converting with 3.6 instead
   of 3.2508 GJ/MWh overstates the CO₂ cost by about 11 %. `emission_factor` and `carbon_cost` work per billed
@@ -74,8 +76,10 @@ fn main() -> Result<(), abgaben::Error> {
   every auction of 2026 ended at 65), then sold at 68 or 71 EUR, then for a limited time at 70 or 73 EUR. What a
   supplier passes on depends on what it bought when. `carbon_price` returns every stage.
 - **Landlords and tenants share by a price of their own.** From 2027 it is the average of the previous year's
-  auctions, which the Umweltbundesamt publishes in December. `carbon_price_for_cost_sharing` holds it, marked with a
-  reservation until the Umweltbundesamt has spoken.
+  auctions, which the Umweltbundesamt publishes in December: 65 EUR for 2027. `carbon_price_for_cost_sharing`
+  holds it.
+- **The Stromsteuer of 2027 is a one-year rate.** 0.1 ct/kWh instead of 2.05, and rail loses its reduction. A bill
+  spanning 2026 and 2027 shows both rates; ask `electricity_tax` for each year.
 
 ## What it leaves to you
 

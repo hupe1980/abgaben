@@ -28,7 +28,7 @@ pub enum CarbonPrice {
 }
 
 const BEHG: Source = Source {
-    title: "BEHG, last amended 2026-11-30",
+    title: "BEHG, as amended by BGBl. 2026 I Nr. 359 of 2026-11-30",
     url: "https://www.gesetze-im-internet.de/behg/__10.html",
     read: "2026-12-11",
 };
@@ -39,7 +39,7 @@ const DEHST: Source = Source {
 };
 
 const fn behv(url: &'static str) -> Source {
-    Source { title: "BEHV, last amended 2026-11-30", url, read: "2026-12-11" }
+    Source { title: "BEHV, as amended by BGBl. 2026 I Nr. 359 of 2026-11-30", url, read: "2026-12-11" }
 }
 
 const fn euro(name: &'static str, value: u32, law: &'static str, source: Source) -> Rate {
@@ -113,14 +113,29 @@ pub fn carbon_price(year: i32) -> Result<CarbonPrice, Error> {
 /// This is **not** what a supplier paid. Up to 2025 it is the fixed price, for 2026 the middle of the corridor,
 /// and from 2027 the average of the auctions from July to November of the year before.
 ///
-/// All auctions of 2026 ended at 65 EUR, so the price for 2027 follows from the law. It carries a
-/// [`reservation`](Rate::reservation) because the Umweltbundesamt's own publication was not out yet.
+/// For 2027 that average is 65 EUR, as the Deutsche Emissionshandelsstelle in the Umweltbundesamt published on
+/// 2026-12-11.
+///
+/// ```
+/// use abgaben::carbon_price_for_cost_sharing;
+/// let price = carbon_price_for_cost_sharing(2027)?;
+/// assert_eq!(price.to_string(), "65 EUR/t");
+/// assert_eq!(price.reservation, None);
+/// # Ok::<(), abgaben::Error>(())
+/// ```
 ///
 /// # Errors
 ///
 /// [`Error::NoData`] outside 2021–2027.
 #[doc(alias = "CO2KostAufG")]
 pub fn carbon_price_for_cost_sharing(year: i32) -> Result<Rate, Error> {
+    const PUBLISHED: Source = Source {
+        title: "Deutsche Emissionshandelsstelle (DEHSt) im Umweltbundesamt, maßgebliche Preise nach dem \
+                CO2KostAufG, published 2026-12-11",
+        url: "https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/Kohlendioxidkostenaufteilungsgesetz/\
+              kohlendioxidkostenaufteilungsgesetz_node.html",
+        read: "2026-12-20",
+    };
     const ACT: Source = Source {
         title: "CO2KostAufG, last amended 2026-07-23",
         url: "https://www.gesetze-im-internet.de/co2kostaufg/__4.html",
@@ -137,13 +152,7 @@ pub fn carbon_price_for_cost_sharing(year: i32) -> Result<Rate, Error> {
     Ok(match (fixed(year), year) {
         (Some(price), _) => euro(name, price, "§ 4 Abs. 1 Nr. 1 CO2KostAufG", ACT),
         (None, 2026) => euro(name, 60, "§ 4 Abs. 1 Nr. 2 CO2KostAufG", ACT),
-        _ => Rate {
-            reservation: Some(
-                "calculated as the law says from the auctions of 2026, which all ended at 65 EUR; \
-                 the Umweltbundesamt had not published its own figure on 2026-12-11",
-            ),
-            ..euro(name, 65, "§ 4 Abs. 1 Nr. 3 CO2KostAufG", DEHST)
-        },
+        _ => euro(name, 65, "§ 4 Abs. 1 Nr. 3 CO2KostAufG", PUBLISHED),
     })
 }
 

@@ -2,7 +2,7 @@
 title = "All figures"
 description = "Every German energy levy and tax 2021–2027 on one page: Stromsteuer, Energiesteuer, levies, CO₂ price, emission factors, concession fee. Each linked to its source."
 weight = 20
-updated = 2026-12-11
+updated = 2026-12-20
 
 [extra]
 search_title = "German energy levies and taxes 2021–2027: all figures with sources"

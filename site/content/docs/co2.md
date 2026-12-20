@@ -2,7 +2,7 @@
 title = "CO₂ price"
 description = "The BEHG CO₂ price 2021–2027: fixed price, the 55–65 EUR corridor, auction result, § 14 and § 15 BEHV prices, and the CO2KostAufG price for landlord and tenant."
 weight = 50
-updated = 2026-12-11
+updated = 2026-12-20
 
 [extra]
 search_title = "BEHG CO₂ price 2026 and 2027: corridor, auction, sale, CO2KostAufG"
@@ -63,18 +63,21 @@ computed with is in § 4 CO2KostAufG, and it is not what a supplier paid:
 | 2026 | 60 EUR/t, the middle of the corridor | § 4 Abs. 1 Nr. 2 |
 | from 2027 | the average of the auctions from 1 July to 30 November of the year before, published by the Umweltbundesamt ten working days before the year begins | § 4 Abs. 1 Nr. 3 |
 
-Every auction of 2026 ended at 65 EUR, so the average, and the price for 2027, is 65 EUR. abgaben returns it
-now, with a [reservation](@/docs/answers-and-errors.md#reservation) that says the Umweltbundesamt has not yet
-published it. It is the only figure abgaben gives ahead of its publication: the law fixes it completely from
-results that are already public.
+Every auction of 2026 ended at 65 EUR, and the Deutsche Emissionshandelsstelle in the Umweltbundesamt published
+65 EUR for 2027 on 11 December 2026. abgaben cites that page.
 
 ```rust
 use abgaben::carbon_price_for_cost_sharing;
 
 let price = carbon_price_for_cost_sharing(2027).unwrap();
 assert_eq!(price.to_string(), "65 EUR/t");
-assert!(price.reservation.is_some());
+assert_eq!(price.reservation, None);
+assert!(price.source.url.starts_with("https://www.dehst.de/"));
 ```
+
+Heat from a network fed at least partly by plants in the European emissions trading system uses another price
+for that part (80.63 EUR for bills in 2027, § 3 Abs. 4 Nr. 4 b CO2KostAufG). abgaben does not hold it: it covers
+fuels, not heat deliveries.
 
 ## From a tonne to a bill {#per-unit}
 

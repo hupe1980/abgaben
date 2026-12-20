@@ -88,9 +88,19 @@ fn every_figure_explains_itself() {
 }
 
 #[test]
-fn only_the_figure_ahead_of_its_publication_carries_a_reservation() {
+fn only_the_law_not_yet_promulgated_carries_a_reservation() {
     let open: Vec<_> = all_figures().into_iter().filter(|(_, rate)| rate.reservation.is_some()).collect();
-    assert_eq!(open, [(2027, carbon_price_for_cost_sharing(2027).unwrap())]);
+    let passed = [ElectricityUse::Ordinary, ElectricityUse::RailOrTrolleybus]
+        .map(|usage| (2027, electricity_tax(2027, usage).unwrap()));
+    assert_eq!(open, passed);
+    for (_, rate) in open {
+        assert_eq!(rate.source.url, "https://www.bundesrat.de/drs.html?id=688-26");
+        let reservation = rate.reservation.unwrap();
+        assert!(
+            reservation.contains("688/26") && reservation.contains("not yet promulgated"),
+            "{reservation}"
+        );
+    }
 }
 
 #[test]
@@ -111,15 +121,37 @@ fn levies_returns_the_three_in_one_go() {
 }
 
 #[test]
-fn taxes_as_in_the_law() {
+fn electricity_tax_as_in_the_law() {
+    use ElectricityUse::*;
+    // EUR/MWh in the law, ct/kWh here: one tenth.
+    let per_mwh = |year, usage| electricity_tax(year, usage).unwrap().value * dec!(10);
+    for year in 2021..=2026 {
+        assert_eq!(per_mwh(year, Ordinary), dec!(20.50), "{year}"); // § 3
+        assert_eq!(per_mwh(year, RailOrTrolleybus), dec!(11.42), "{year}"); // § 9 Abs. 2
+        assert_eq!(per_mwh(year, ShorePower), dec!(0.50), "{year}"); // § 9 Abs. 3
+    }
+    // § 16 StromStG as passed (BR-Drs. 688/26): Abs. 2 "1 Euro für eine Megawattstunde"; Abs. 3: the rate of
+    // § 9 Abs. 2 does not apply, permits allow only electricity taxed under § 3. § 9 Abs. 3 is not touched.
+    assert_eq!(per_mwh(2027, Ordinary), dec!(1));
+    assert_eq!(per_mwh(2027, RailOrTrolleybus), dec!(1));
+    assert_eq!(per_mwh(2027, ShorePower), dec!(0.50));
+
+    let ordinary = electricity_tax(2027, Ordinary).unwrap();
+    assert_eq!(format!("{ordinary:#}"), "Stromsteuer: 0.1 ct/kWh (§ 16 Abs. 2 StromStG)");
+    let rail = electricity_tax(2027, RailOrTrolleybus).unwrap();
+    assert_eq!(format!("{rail:#}"), "Stromsteuer: 0.1 ct/kWh (§ 16 Abs. 3 StromStG)");
+    assert_eq!(electricity_tax(2026, Ordinary).unwrap().law, "§ 3 StromStG");
+    assert_eq!(electricity_tax(2027, ShorePower).unwrap().law, "§ 9 Abs. 3 StromStG");
+    assert_eq!(
+        electricity_tax(2028, Ordinary).unwrap_err().to_string(),
+        "no electricity tax for 2028: this version holds 2021 to 2027; \
+         the rate of 2027 is limited to that year, and the law has not been read for 2028"
+    );
+}
+
+#[test]
+fn energy_tax_as_in_the_law() {
     for year in 2021..=2027 {
-        // EUR/MWh in the law, ct/kWh here: one tenth.
-        assert_eq!(electricity_tax(year, ElectricityUse::Ordinary).unwrap().value, dec!(20.50) / dec!(10));
-        assert_eq!(
-            electricity_tax(year, ElectricityUse::RailOrTrolleybus).unwrap().value,
-            dec!(11.42) / dec!(10)
-        );
-        assert_eq!(electricity_tax(year, ElectricityUse::ShorePower).unwrap().value, dec!(0.50) / dec!(10));
         let heating = |fuel| energy_tax(year, fuel).unwrap().to_string();
         assert_eq!(heating(Fuel::NaturalGas), "0.55 ct/kWh"); // 5,50 EUR je MWh
         assert_eq!(heating(Fuel::HeatingOil), "6.135 ct/l"); // 61,35 EUR je 1 000 l
@@ -165,7 +197,16 @@ fn carbon_prices_as_in_the_law() {
         assert_eq!([sale.value, later.value], [after.into(), next_year.into()]);
         assert_eq!(result.map(|rate| rate.value), cleared);
     }
-    assert_eq!(carbon_price_for_cost_sharing(2027).unwrap().value, dec!(65));
+    // DEHSt im Umweltbundesamt, 11.12.2026: "beträgt daher der maßgebliche Preis je Emissionszertifikat: 65 Euro".
+    let sharing = carbon_price_for_cost_sharing(2027).unwrap();
+    assert_eq!((sharing.value, sharing.reservation), (dec!(65), None));
+    assert!(sharing.source.url.starts_with("https://www.dehst.de/"), "{}", sharing.source.url);
+    assert_eq!(sharing.law, "§ 4 Abs. 1 Nr. 3 CO2KostAufG");
+    // The corridor and the later prices name the law that set them for 2027.
+    let CarbonPrice::Auction { max, sale, .. } = carbon_price(2027).unwrap() else { panic!("2027") };
+    for rate in [max, sale] {
+        assert!(rate.source.title.contains("BGBl. 2026 I Nr. 359"), "{}", rate.source.title);
+    }
     assert_eq!(carbon_price_for_cost_sharing(2026).unwrap().value, (dec!(55) + dec!(65)) / dec!(2));
 }
 

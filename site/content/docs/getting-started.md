@@ -2,7 +2,7 @@
 title = "Getting started"
 description = "Install abgaben and read the electricity tax, the levies, a household's kilowatt-hour and the CO₂ cost of heating, each with its law and source."
 weight = 10
-updated = 2026-12-11
+updated = 2026-12-20
 
 [extra]
 search_title = "Getting started: German energy levies and taxes in Rust"
@@ -32,7 +32,7 @@ use abgaben::{ElectricityUse, Error, electricity_tax};
 use rust_decimal_macros::dec;
 
 fn main() -> Result<(), Error> {
-    let tax = electricity_tax(2027, ElectricityUse::Ordinary)?;
+    let tax = electricity_tax(2026, ElectricityUse::Ordinary)?;
     assert_eq!(tax.value, dec!(2.05));
     assert_eq!(tax.to_string(), "2.05 ct/kWh");
     assert_eq!(format!("{tax:#}"), "Stromsteuer: 2.05 ct/kWh (§ 3 StromStG)");
@@ -64,9 +64,12 @@ fn main() -> Result<(), Error> {
 
     for rate in &rates {
         println!("{rate:#}");
+        if let Some(why) = rate.reservation {
+            println!("  may change: {why}");
+        }
     }
     let sum: Decimal = rates.iter().map(|rate| rate.value).sum();
-    assert_eq!(sum, dec!(7.261)); // ct/kWh, net
+    assert_eq!(sum, dec!(5.311)); // ct/kWh, net
     Ok(())
 }
 ```

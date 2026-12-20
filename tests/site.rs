@@ -29,6 +29,28 @@ fn the_hero_shows_a_households_kilowatt_hour_as_the_library_computes_it() {
     }
     let sum: Decimal = rates.iter().map(|rate| rate.value).sum();
     assert_eq!(values("sum"), [sum.to_string()]);
+    // A figure under reservation is marked as one, and only such a figure.
+    let reserved: Vec<_> =
+        rates.iter().filter(|rate| rate.reservation.is_some()).map(|rate| rate.name).collect();
+    assert_eq!(values("reserved"), reserved);
+}
+
+#[test]
+fn the_figures_page_states_every_reservation() {
+    let page = include_str!("../RATES.md");
+    for year in 2021..=2027 {
+        for usage in [ElectricityUse::Ordinary, ElectricityUse::RailOrTrolleybus, ElectricityUse::ShorePower]
+        {
+            let rate = electricity_tax(year, usage).unwrap();
+            if let Some(why) = rate.reservation {
+                assert!(page.contains(&format!("{why}.")), "{year} {rate:#}");
+                assert!(page.contains(&format!(
+                    "[{}]({} \"{}, read {}\") \\*",
+                    rate.value, rate.source.url, rate.law, rate.source.read
+                )));
+            }
+        }
+    }
 }
 
 #[test]

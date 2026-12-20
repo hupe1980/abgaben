@@ -19,9 +19,10 @@ writes `RATES.md` again after a change to a table; `just site` serves the websit
 
 1. **Read the publication, not another table.** A figure comes from the law or the operators' page, with the date it was
    read. Trade press may only confirm it.
-2. **No guesses.** A year without a publication is `Error::NoData`. A draft law is not a law. One exception: a figure
-   the law fully determines from results an authority has already published may be given before the authority states
-   it, with a `reservation` that says so, and an entry in `DUE`.
+2. **No guesses.** A year without a publication is `Error::NoData`. A draft law is not a law. Two exceptions, each
+   with a `reservation` that says so and an entry in `DUE`: a figure the law fully determines from results an
+   authority has already published, before the authority states it; a figure from a law both chambers have passed,
+   before it is promulgated, naming its Drucksache.
 3. **A new year touches five places:** the table, the year range in the docs, `tests/rates.rs`,
    `tools/check_sources.py` and `RATES.md` (`just rates-write`).
 4. **Exact.** No floats in `src/`. Never round: a result that would need rounding is an error.

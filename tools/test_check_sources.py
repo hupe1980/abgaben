@@ -68,6 +68,16 @@ class Check(unittest.TestCase):
         self.assertEqual(self.run_main(self.pages(), today=due), 0)
         self.assertEqual(self.run_main(self.pages(), today=due + datetime.timedelta(days=1)), 1)
 
+    def test_a_pdf_is_searched_as_its_bytes(self):
+        pdf = b"%PDF-1.7\n<</Contents(Drucksache 688/26\r)/RC(<?xml version=\"1.0\" ?><p>x</p>)>>\n\xe4"
+        text = check.as_text(pdf)
+        self.assertEqual(check.missing(text, [r"^%PDF", r"Drucksache 688/26"]), [])
+        self.assertEqual(check.missing(check.as_text(b"%PDF-1.7 Drucksache 687/26"), [r"Drucksache 688/26"]),
+                         [r"Drucksache 688/26"])
+
+    def test_html_is_read_as_text(self):
+        self.assertEqual(check.as_text("<p>65&nbsp;Euro</p><script>x</script>".encode()), " 65 Euro ")  # a no-break space is a space
+
     def test_the_real_page_is_fully_watched(self):
         rates = (HERE.parent / "RATES.md").read_text()
         self.assertGreater(len(check.rates_urls(rates)), 20)

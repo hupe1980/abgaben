@@ -45,6 +45,14 @@ CHECKS += [
     (url("https://www.netztransparenz.de/de-de/Über-uns/Netzentgelte"),
      ["Finale bundeseinheitliche Netznutzungsentgelte 2027", "Zuschuss in Höhe von 5,525 Milliarden Euro"]),
     (LAW + "stromstg/__3.html", ["20,50 Euro für eine Megawattstunde"]),
+    # 2027: § 16 StromStG as passed. The Drucksache's text sits in fonts the standard library cannot read: the
+    # address must still serve it, and the Bundesrat's own page states the rate and that it passed.
+    ("https://www.bundesrat.de/drs.html?id=688-26", [r"^%PDF", r"Drucksache 688/26"]),
+    ("https://www.bundesrat.de/DE/plenum/bundesrat-kompakt/26/1071/01b.html", [
+        "von 2,05 Cent auf den europäischen Mindestsatz von 0,1 Cent pro Kilowattstunde",
+        "Haushaltsbegleitgesetz 2027 befasst und dieses passieren lassen",
+        "gilt ab dem 1. Januar 2027 und ist zunächst auf ein Jahr befristet",
+    ]),
     (LAW + "stromstg/__9.html", ["11,42 Euro für eine Megawattstunde", "0,50 Euro für eine Megawattstunde"]),
     (LAW + "energiestg/__2.html", [
         "mit einem Schwefelgehalt von höchstens 50 mg/kg 61,35 EUR",
@@ -72,6 +80,10 @@ CHECKS += [
     ("https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/verkauf-versteigerung_node.html", [
         "in den insgesamt elf Versteigerungsterminen entsprach stets dem Höchstpreis im Preiskorridor in Höhe von 65 Euro",
     ]),
+    ("https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/Kohlendioxidkostenaufteilungsgesetz/"
+     "kohlendioxidkostenaufteilungsgesetz_node.html", [
+        "Im Zeitraum vom 01.01.2027 bis zum 31.12.2027 beträgt daher der maßgebliche Preis je Emissionszertifikat: 65 Euro",
+    ]),
     (LAW + "co2kostaufg/__4.html", [
         "bis einschließlich zum Jahr 2025 dem Festpreis",
         "im Jahr 2026: Dem Mittelwert des Preiskorridors",
@@ -91,8 +103,9 @@ CHECKS += [
 
 # Publications the crate waits for. After the day, the full run fails until the entry is replaced by a check.
 DUE = [
-    (datetime.date(2026, 12, 18), "the Umweltbundesamt's CO₂ price for sharing costs in 2027: confirm 65 and drop "
-     "the reservation in carbon_price_for_cost_sharing", "https://www.umweltbundesamt.de"),
+    (datetime.date(2026, 12, 31), "the Haushaltsbegleitgesetz 2027 in the Federal Law Gazette: cite it in "
+     "electricity_tax(2027), drop the reservation, read § 16 StromStG on gesetze-im-internet",
+     "https://www.recht.bund.de/de/bundesgesetzblatt/bgbl-1/bgbl-1_node.html"),
     (datetime.date(2027, 10, 26), "the levies for 2028", TSO),
     (datetime.date(2027, 12, 1), "the taxes for 2028: read StromStG, EnergieStG and BEHG again", LAW),
     (datetime.date(2027, 12, 18), "the CO₂ price for sharing costs in 2028, and the auction result of 2027",
@@ -138,6 +151,13 @@ def read_once(address):
         if final.scheme != "https" or final.netloc != urllib.parse.urlsplit(address).netloc:
             raise OSError(f"redirected to {response.url}")
         raw = response.read()
+    return as_text(raw)
+
+
+def as_text(raw):
+    """HTML as plain text; a PDF as its bytes, searched as they are (tags would cut through its dictionaries)."""
+    if raw.startswith(b"%PDF"):
+        return raw.decode("latin-1")
     try:
         page = raw.decode("utf-8")
     except UnicodeDecodeError:

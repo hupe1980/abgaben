@@ -2,7 +2,7 @@
 title = "Glossary"
 description = "German energy tax and levy terms in plain English: Stromsteuer, Umlage, Konzessionsabgabe, BEHG, Brennwert, CO2KostAufG, each with its abgaben function."
 weight = 90
-updated = 2026-12-11
+updated = 2026-12-20
 
 [extra]
 search_title = "Glossary of German energy taxes and levies"
@@ -95,7 +95,7 @@ text = "A customer outside the standard tariff. On low voltage: more than 30 kW 
 [[extra.terms]]
 term = "Stromsteuer"
 en = "electricity tax"
-text = "The tax on electricity under the Stromsteuergesetz: 20.50 EUR/MWh (§ 3 StromStG), reduced for rail and shore power (§ 9). `electricity_tax`."
+text = "The tax on electricity under the Stromsteuergesetz: 20.50 EUR/MWh (§ 3 StromStG), reduced for rail and shore power (§ 9); for 2027 only 1 EUR/MWh for all but shore power (§ 16). `electricity_tax`."
 
 [[extra.terms]]
 term = "Überschussmengenpreis"

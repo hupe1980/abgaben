@@ -1,6 +1,6 @@
 +++
 title = "Answers and errors"
-description = "What abgaben returns: Rate with name, value, unit, law, source and reservation; the two errors; JSON with serde."
+description = "What abgaben returns: Rate with name, value, unit, law, source and reservation; the two errors and the day a missing year is due; JSON with serde."
 weight = 70
 updated = 2026-12-24
 
@@ -54,7 +54,8 @@ assert!(levies(2027, ConsumerGroup::A).unwrap().iter().all(|levy| levy.reservati
 ## CarbonPrice {#carbon-price}
 
 `carbon_price(year)` returns a `CarbonPrice`: `Fixed(rate)` up to 2025, `Auction { min, max, result, sale, later }`
-for 2026 and 2027. See [CO₂ price](@/docs/co2.md#auction).
+for 2026 and 2027. See [CO₂ price](@/docs/co2.md#auction). `admits(price)` tells whether the year's law
+[admits a stated price](@/docs/co2.md#admits).
 
 ## Errors {#errors}
 
@@ -62,11 +63,22 @@ for 2026 and 2027. See [CO₂ price](@/docs/co2.md#auction).
 
 | Variant | When | Message |
 |---|---|---|
-| `NoData { what, year, first, last, next }` | the year is not held | `no CHP levy for 2028: this version holds 2023 to 2027; the operators publish a year by 25 October of the year before` |
+| `NoData { what, year, first, last, next, due, .. }` | the year is not held | `no CHP levy for 2028: this version holds 2023 to 2027; the operators publish a year by 25 October of the year before` |
 | `InvalidPrice` | `carbon_cost` got a negative price, or one whose exact product does not fit a decimal | `the price is negative or has too many digits for an exact result` |
 
 The `next` hint appears only for a year after the last one held. For a year before the first, there is
-nothing to wait for.
+nothing to wait for. Where the law names a day for the publication, `due` holds it as a `Date`: the levies by
+25 October of the year before (§ 11 EnFG), the price for network heat by 31 March (§ 4 Abs. 3 CO2KostAufG).
+
+```rust
+use abgaben::{ConsumerGroup, Date, Error, levies};
+
+let Err(Error::NoData { due, .. }) = levies(2028, ConsumerGroup::A) else { unreachable!() };
+assert_eq!(due, Some(Date { year: 2027, month: 10, day: 25 }));
+assert_eq!(due.unwrap().to_string(), "2027-10-25");
+```
+
+To know the years before asking: `LEVY_YEARS`, `CARBON_PRICE_YEARS` and `ElectricityUse::years()`.
 
 ```rust
 use abgaben::{Error, Fuel, carbon_cost};

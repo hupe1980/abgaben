@@ -1,6 +1,6 @@
 use core::ops::RangeInclusive;
 
-use crate::{Decimal, Error, Rate, Source, Unit, milli};
+use crate::{Decimal, Error, Rate, Source, Unit, milli, within};
 
 /// The group a kilowatt-hour falls into for the [`grid_use_surcharge`].
 ///
@@ -81,12 +81,18 @@ const GRID_USE_A: &[Published] = published! {
 pub const LEVY_YEARS: RangeInclusive<i32> = CHP[0].year..=CHP[CHP.len() - 1].year;
 
 fn published(what: &'static str, table: &[Published], year: i32, law: &'static str) -> Result<Rate, Error> {
+    // § 11 EnFG: by 25 October of the year before.
+    let next = "the operators publish a year by 25 October of the year before";
+    let (first, last) = (*LEVY_YEARS.start(), *LEVY_YEARS.end());
+    within(what, year, (first, last), next, Some((1, 10, 25)))?;
+    // Every table holds every year of `LEVY_YEARS`, as the test below checks.
     let row = table.iter().find(|row| row.year == year).ok_or(Error::NoData {
         what,
         year,
-        first: table.first().map_or(0, |row| row.year),
-        last: table.last().map_or(0, |row| row.year),
-        next: "the operators publish a year by 25 October of the year before",
+        first,
+        last,
+        next,
+        due: None,
     })?;
     Ok(Rate {
         name: row.name,

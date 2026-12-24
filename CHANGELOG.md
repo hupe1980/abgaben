@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 (2026-12-24)
+
+### Breaking
+
+- `Error::NoData` has a `due` field and is `#[non_exhaustive]`: match it with `..`.
+
+### Added
+
+- `Error::NoData::due`: the day by which the law wants a later year published, as a `Date`: the levies by 25 October
+  of the year before (§ 11 EnFG), the price for network heat by 31 March (§ 4 Abs. 3 CO2KostAufG). `None` where the
+  law names no day.
+- `electricity_tax` answers earlier years: the ordinary rate from 2003 (§ 3 StromStG, BGBl. I 2002 S. 4602), rail and
+  trolleybuses from 2004 (BGBl. I 2003 S. 3076), shore power from 2012, its first full year (BGBl. I 2011 S. 282, 1726).
+  `ElectricityUse::years()` returns the years of a use.
+- `CarbonPrice::admits(eur_per_tonne)`: whether the state sells a certificate of that year at the price. The fixed
+  price exactly; in 2026 and 2027 the corridor, the sale price and the later price.
+- `CARBON_PRICE_YEARS`: the years for which `carbon_price` has an answer.
+
+### Changed
+
+- The error for a missing year of the electricity tax names the use and its first year.
+- `RATES.md` puts years in which nothing changed into one column.
+
 ## 0.3.1 (2026-12-24)
 
 ### Added

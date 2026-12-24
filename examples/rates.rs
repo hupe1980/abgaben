@@ -6,8 +6,8 @@ use abgaben::{
     electricity_tax, emission_factor, energy_tax, grid_use_surcharge, offshore_levy,
 };
 
-const FIRST: i32 = 2021;
-const LAST: i32 = 2027;
+/// The years asked for; a table shows those in which it holds a figure.
+const YEARS: std::ops::RangeInclusive<i32> = 1999..=2030;
 
 type Figure = Box<dyn Fn(i32) -> Option<Rate>>;
 
@@ -17,26 +17,43 @@ fn linked(rate: &Rate) -> String {
     format!("[{}]({} \"{}, read {}\"){mark}", rate.value, rate.source.url, rate.law, rate.source.read)
 }
 
+/// The years held, as spans in which no row changes: one column each.
+fn columns(rows: &[(&str, Figure)]) -> Vec<(i32, i32)> {
+    let at = |year| rows.iter().map(|(_, figure)| figure(year)).collect::<Vec<_>>();
+    let mut spans: Vec<(i32, i32)> = Vec::new();
+    for year in YEARS.filter(|&year| at(year).iter().any(Option::is_some)) {
+        match spans.last_mut() {
+            Some((_, last)) if *last + 1 == year && at(*last) == at(year) => *last = year,
+            _ => spans.push((year, year)),
+        }
+    }
+    spans
+}
+
 fn table(title: &str, rows: Vec<(&str, Figure)>) {
+    let columns = columns(&rows);
     println!("\n## {title}\n");
     print!("| | Unit |");
-    (FIRST..=LAST).for_each(|year| print!(" {year} |"));
-    println!(" Law |\n|---|---|{}---|", "--:|".repeat((FIRST..=LAST).count()));
+    for (first, last) in &columns {
+        if first == last { print!(" {first} |") } else { print!(" {first}–{last} |") }
+    }
+    println!(" Law |\n|---|---|{}---|", "--:|".repeat(columns.len()));
     // One note per reservation, naming every figure it covers.
     let mut notes: Vec<(&str, Vec<String>)> = Vec::new();
     for (detail, figure) in rows {
-        let mut laws: Vec<&str> = (FIRST..=LAST).filter_map(&figure).map(|rate| rate.law).collect();
+        let mut laws: Vec<&str> = YEARS.filter_map(&figure).map(|rate| rate.law).collect();
         laws.dedup();
         // The name of the newest year: names change.
-        let latest = (FIRST..=LAST).rev().find_map(&figure).expect("every row holds a figure");
+        let latest = YEARS.rev().find_map(&figure).expect("every row holds a figure");
         let name = if detail.is_empty() { latest.name.into() } else { format!("{}, {detail}", latest.name) };
         print!("| {name} | {} |", latest.unit);
-        for year in FIRST..=LAST {
-            let rate = figure(year);
+        for &(first, last) in &columns {
+            let rate = figure(first);
             print!(" {} |", rate.as_ref().map_or("–".into(), linked));
             if let Some(rate) = rate.filter(|rate| rate.reservation.is_some()) {
                 let why = rate.reservation.unwrap_or_default();
-                let what = format!("{name} {year} ({})", rate.law);
+                let years = if first == last { first.to_string() } else { format!("{first}–{last}") };
+                let what = format!("{name} {years} ({})", rate.law);
                 match notes.iter_mut().find(|(reason, _)| *reason == why) {
                     Some((_, figures)) => figures.push(what),
                     None => notes.push((why, vec![what])),
@@ -63,9 +80,9 @@ fn main() {
         "Net of value added tax. Every figure links to the page it was read from; law and reading date show when"
     );
     println!(
-        "the pointer rests on it. A dash means: not held, or there is none. Written by `examples/rates.rs`, so"
+        "the pointer rests on it. Years in which nothing changed share a column. A dash means: not held, or there"
     );
-    println!("it always shows what the library returns.");
+    println!("is none. Written by `examples/rates.rs`, so it always shows what the library returns.");
 
     let surcharge = |group| -> Figure { Box::new(move |y| grid_use_surcharge(y, group).ok()) };
     table(

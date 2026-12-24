@@ -1,6 +1,6 @@
 +++
 title = "Electricity: tax and levies"
-description = "Stromsteuer 2027 (0.1 ct/kWh) and 2026 (2.05 ct/kWh), KWKG-Umlage, Offshore-Netzumlage and § 19 StromNEV surcharge by year and consumer group, with sources."
+description = "Stromsteuer 2027 (0.1 ct/kWh) and 2003 to 2026 (2.05 ct/kWh), KWKG-Umlage, Offshore-Netzumlage and § 19 StromNEV surcharge by year and consumer group, with sources."
 weight = 30
 updated = 2026-12-24
 
@@ -15,18 +15,21 @@ net of value added tax.
 ## Electricity tax {#tax}
 
 The Stromsteuer is set by § 3 of the Stromsteuergesetz (StromStG): 20.50 EUR per megawatt-hour, which is
-2.05 ct/kWh. Two uses pay a reduced rate, each with a permit from the customs office.
+2.05 ct/kWh, unchanged from 2003 to 2026. Two uses pay a reduced rate, each with a permit from the customs office.
 
 **2027 only:** § 16 StromStG (Haushaltsbegleitgesetz 2027)
 sets the EU minimum of 1 EUR/MWh, 0.1 ct/kWh, for
 every customer, rail included; shore power is unchanged
 ([BGBl. 2026 I Nr. 393](https://www.recht.bund.de/bgbl/1/2026/393/VO.html)).
 
-| Use | 2026 | 2027 | Law | In code |
-|---|--:|--:|---|---|
-| Ordinary | 2.05 ct/kWh | 0.1 ct/kWh | § 3, for 2027 § 16 Abs. 2 StromStG | `Ordinary` |
-| Rail traction and trolley buses | 1.142 ct/kWh | 0.1 ct/kWh | § 9 Abs. 2, for 2027 § 16 Abs. 3 StromStG | `RailOrTrolleybus` |
-| Shore power for commercial ships | 0.05 ct/kWh | 0.05 ct/kWh | § 9 Abs. 3 StromStG | `ShorePower` |
+| Use | Held from | to 2026 | 2027 | Law | In code |
+|---|--:|--:|--:|---|---|
+| Ordinary | 2003 | 2.05 ct/kWh | 0.1 ct/kWh | § 3, for 2027 § 16 Abs. 2 StromStG | `Ordinary` |
+| Rail traction and trolley buses | 2004 | 1.142 ct/kWh | 0.1 ct/kWh | § 9 Abs. 2, for 2027 § 16 Abs. 3 StromStG | `RailOrTrolleybus` |
+| Shore power for commercial ships | 2012 | 0.05 ct/kWh | 0.05 ct/kWh | § 9 Abs. 3 StromStG | `ShorePower` |
+
+Each use is held from the first full calendar year of its rate. Before 2003 the tax rose in stages; rail paid
+1.02 ct/kWh in 2003; shore power got its rate on 23 July 2011.
 
 ```rust
 use abgaben::{ElectricityUse, electricity_tax};
@@ -95,12 +98,16 @@ For 2024 the operators published two rates. abgaben holds the one in force, 0.64
 
 ## Years held {#years}
 
-The tax from 2021 to 2027, the levies from 2023 to 2027. `LEVY_YEARS` holds the range, to list or load them all; any
-other year is an [error](@/docs/answers-and-errors.md#errors).
+The levies from 2023 to 2027, the tax from each use's first year to 2027. `LEVY_YEARS` and `ElectricityUse::years`
+hold the ranges, to list or load them all; any other year is an [error](@/docs/answers-and-errors.md#errors).
 
 ```rust
-use abgaben::{ConsumerGroup, LEVY_YEARS, levies};
+use abgaben::{ConsumerGroup, ElectricityUse, LEVY_YEARS, electricity_tax, levies};
 
 assert_eq!(LEVY_YEARS, 2023..=2027);
 assert!(LEVY_YEARS.all(|year| levies(year, ConsumerGroup::A).is_ok()));
+
+assert_eq!(ElectricityUse::Ordinary.years(), 2003..=2027);
+assert_eq!(electricity_tax(2019, ElectricityUse::Ordinary).unwrap().to_string(), "2.05 ct/kWh");
+assert!(electricity_tax(2002, ElectricityUse::Ordinary).is_err());
 ```

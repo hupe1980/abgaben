@@ -35,8 +35,8 @@ law = "§ 2 Abs. 2 Nr. 1 b KAV"
 value = "1.59"
 
 [[extra.stats]]
-value = "7"
-label = "years, 2021 to 2027"
+value = "25"
+label = "years of Stromsteuer, 2003 to 2027"
 
 [[extra.stats]]
 value = "38"
@@ -55,6 +55,10 @@ q = "What is the Stromsteuer in 2027?"
 a = "0.1 ct/kWh (1 EUR per MWh, the EU minimum), net, for households and businesses alike, and for 2027 only (§ 16 StromStG, BGBl. 2026 I Nr. 393). Rail and trolley buses pay the same; shore power stays at 0.05 ct/kWh. In 2026 the rate is 2.05 ct/kWh (§ 3 StromStG). abgaben: electricity_tax(2027, ElectricityUse::Ordinary)."
 
 [[extra.faq]]
+q = "Since when is the Stromsteuer 2.05 ct/kWh?"
+a = "Since 1 January 2003: § 3 StromStG has read 20.50 EUR per megawatt-hour from then until the end of 2026 (BGBl. I 2002 S. 4602). The reduced rate for rail and trolley buses has been 1.142 ct/kWh since 2004, the one for shore power 0.05 ct/kWh since 23 July 2011. abgaben answers every year from 2003: electricity_tax(2019, ElectricityUse::Ordinary)."
+
+[[extra.faq]]
 q = "How is a bill spanning 2026 and 2027 taxed?"
 a = "Each part at its year's rate: 2.05 ct/kWh for 2026, 0.1 ct/kWh for 2027. The bill shows both rates in ct/kWh; without a meter reading on 1 January the consumption is split by time, weighted by season (§ 118 Abs. 55 EnWG)."
 
@@ -64,7 +68,7 @@ a = "For a household (consumer group A′): KWKG-Umlage 0.451 ct/kWh, Offshore-N
 
 [[extra.faq]]
 q = "What does a tonne of CO₂ cost under the BEHG in 2026 and 2027?"
-a = "Certificates are auctioned within a corridor of 55 to 65 EUR per tonne (§ 10 Abs. 2 BEHG). Every auction of 2026 ended at 65 EUR. Afterwards they are sold at 68 EUR (2026) or 71 EUR (2027) under § 14 BEHV, and later, until 31 August of the next year and for up to 10 %, at 70 or 73 EUR under § 15 BEHV. What a supplier passes on depends on what it bought when."
+a = "Certificates are auctioned within a corridor of 55 to 65 EUR per tonne (§ 10 Abs. 2 BEHG). Every auction of 2026 ended at 65 EUR. Afterwards they are sold at 68 EUR (2026) or 71 EUR (2027) under § 14 BEHV, and later, until 31 August of the next year and for up to 10 %, at 70 or 73 EUR under § 15 BEHV. What a supplier passes on depends on what it bought when. abgaben: carbon_price(year), and admits(price) to test a stated price against these stages."
 
 [[extra.faq]]
 q = "Which CO₂ price do landlord and tenant share by?"

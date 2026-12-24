@@ -1,13 +1,13 @@
 +++
 title = "All figures"
-description = "Every German energy levy and tax 2021–2027 on one page: Stromsteuer, Energiesteuer, levies, CO₂ prices, emission factors, concession fee, with sources."
+description = "Every German energy levy and tax up to 2027 on one page: Stromsteuer since 2003, Energiesteuer, levies, CO₂ prices, emission factors, concession fee, with sources."
 weight = 20
 updated = 2026-12-24
 
 [extra]
-search_title = "German energy levies and taxes 2021–2027: all figures with sources"
+search_title = "German energy levies and taxes up to 2027: all figures with sources"
 dataset = true
-covers = "2021/2027"
+covers = "2003/2027"
 +++
 
 {#- RATES.md without its title: `just rates-write` copies it to includes/. -#}

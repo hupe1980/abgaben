@@ -109,12 +109,13 @@ A year that has not been published is an error, never the year before:
 
 {{ load_data(path="includes/snippet-error.md", format="plain") }}
 
-Ask for the next year in your code and fall back deliberately, or update the crate. When each year's figures
+Ask for the next year in your code and fall back deliberately, or update the crate. Where the law sets a day
+for the publication, the error carries it in [`due`](@/docs/answers-and-errors.md#errors). When each year's figures
 are published is on [Verification](@/docs/verification.md#calendar).
 
 ## What next
 
-- [All figures](@/docs/figures.md): every figure from 2021 to 2027 on one page.
+- [All figures](@/docs/figures.md): every figure of every year held on one page.
 - [Electricity](@/docs/electricity.md), [Heating](@/docs/heating.md), [CO₂ price](@/docs/co2.md) and
   [Concession fee](@/docs/concession-fee.md): the law behind each figure.
 - [Answers and errors](@/docs/answers-and-errors.md): `Rate`, `Source`, reservations, JSON.

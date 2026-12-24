@@ -1,6 +1,6 @@
 base_url = "https://hupe1980.github.io/abgaben"
 title = "abgaben"
-description = "German energy levies and taxes 2021–2027 in Rust: Stromsteuer, Energiesteuer, KWKG, offshore and § 19 levies, concession fee, CO₂ price, with sources."
+description = "German energy levies and taxes by year, up to 2027, in Rust: Stromsteuer, Energiesteuer, KWKG, offshore and § 19 levies, concession fee, CO₂ price, with sources."
 default_language = "en"
 author = "hupe1980"
 
@@ -27,7 +27,7 @@ title_long = "abgaben: German energy levies and taxes by year, in Rust, with the
 msrv = "1.85"
 # The crate version and the day the figures were last read from their sources: both appear in the
 # structured data. Update them with each release.
-version = "0.3.1"
+version = "0.4.0"
 reviewed = "2026-12-24"
 repository = "https://github.com/hupe1980/abgaben"
 crate_name = "abgaben"

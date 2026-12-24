@@ -51,6 +51,29 @@ assert_eq!(result.unwrap().to_string(), "65 EUR/t");
 
 Match with `..`: the variant is `#[non_exhaustive]`, so a later stage can be added without breaking your code.
 
+## Is a stated price possible? {#admits}
+
+A CO₂ price that a supplier, a tariff sheet or a form states can be tested against the year: `admits` is true for
+the fixed price of a fixed year, and in 2026 and 2027 for any price in the corridor, the sale price and the later
+price (§ 10 Abs. 2 BEHG, §§ 14, 15 BEHV).
+
+```rust
+use abgaben::{CARBON_PRICE_YEARS, carbon_price};
+use rust_decimal_macros::dec;
+
+assert!(carbon_price(2024).unwrap().admits(dec!(45)));
+assert!(!carbon_price(2024).unwrap().admits(dec!(55))); // the price of 2025
+
+let law = carbon_price(2026).unwrap();
+assert!(law.admits(dec!(61.37)) && law.admits(dec!(68)) && law.admits(dec!(70)));
+assert!(!law.admits(dec!(66.50)) && !law.admits(dec!(80)));
+
+assert_eq!(CARBON_PRICE_YEARS, 2021..=2027);
+```
+
+It tests the price of one certificate bought from the state. An average over stages, such as 66.50 EUR from half at
+65 and half at 68, is not admitted, nor is a price paid to another company: judge those yourself.
+
 ## Landlord and tenant {#landlord-and-tenant}
 
 The Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG) splits the CO₂ cost of heating a rented home between

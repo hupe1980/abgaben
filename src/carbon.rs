@@ -1,3 +1,5 @@
+use core::ops::RangeInclusive;
+
 use crate::{Decimal, Error, Fuel, Rate, Source, Unit, centi, within};
 
 /// What an emission certificate costs in a year of the national emissions trading system (nEHS).
@@ -26,6 +28,47 @@ pub enum CarbonPrice {
         later: Rate,
     },
 }
+
+impl CarbonPrice {
+    /// Whether the state sells a certificate of this year at `eur_per_tonne`: the fixed price exactly; in an auction
+    /// year any price from `min` to `max`, the `sale` price or the `later` price (§ 10 Abs. 2 BEHG, §§ 14, 15 BEHV).
+    ///
+    /// A check for a price someone else states. It is the price of one certificate: an average over stages, such
+    /// as 66.50 from half at 65 and half at 68, is not admitted, nor is a price paid to another company.
+    ///
+    /// ```
+    /// use abgaben::carbon_price;
+    /// use rust_decimal_macros::dec;
+    /// let (fixed, auctioned) = (carbon_price(2025)?, carbon_price(2026)?);
+    /// assert!(fixed.admits(dec!(55)) && !fixed.admits(dec!(54.99)));
+    /// assert!([dec!(55), dec!(61.37), dec!(65), dec!(68), dec!(70)].into_iter().all(|price| auctioned.admits(price)));
+    /// assert!(![dec!(54.99), dec!(66), dec!(71)].into_iter().any(|price| auctioned.admits(price)));
+    /// # Ok::<(), abgaben::Error>(())
+    /// ```
+    #[must_use]
+    pub fn admits(&self, eur_per_tonne: Decimal) -> bool {
+        match self {
+            Self::Fixed(price) => eur_per_tonne == price.value,
+            Self::Auction { min, max, sale, later, .. } => {
+                (min.value..=max.value).contains(&eur_per_tonne)
+                    || eur_per_tonne == sale.value
+                    || eur_per_tonne == later.value
+            }
+        }
+    }
+}
+
+/// The years for which [`carbon_price`] has an answer: the national system began in 2021, and from 2028 most fuels
+/// move to the European one.
+///
+/// ```
+/// use abgaben::{CARBON_PRICE_YEARS, carbon_price};
+/// use rust_decimal_macros::dec;
+/// // The years in which a supplier may have paid 55 EUR for a certificate.
+/// let years = CARBON_PRICE_YEARS.filter(|&year| carbon_price(year).is_ok_and(|price| price.admits(dec!(55))));
+/// assert_eq!(years.collect::<Vec<_>>(), [2025, 2026, 2027]);
+/// ```
+pub const CARBON_PRICE_YEARS: RangeInclusive<i32> = 2021..=2027;
 
 const BEHG: Source = Source {
     title: "BEHG, as amended by BGBl. 2026 I Nr. 359 of 2026-11-30",
@@ -79,7 +122,8 @@ const fn fixed(year: i32) -> Option<u32> {
 #[doc(alias = "BEHG")]
 #[doc(alias = "nEHS")]
 pub fn carbon_price(year: i32) -> Result<CarbonPrice, Error> {
-    within("CO₂ price", year, 2021, 2027, "from 2028 most fuels move to the European system")?;
+    let (first, last) = (*CARBON_PRICE_YEARS.start(), *CARBON_PRICE_YEARS.end());
+    within("CO₂ price", year, (first, last), "from 2028 most fuels move to the European system", None)?;
     if let Some(price) = fixed(year) {
         return Ok(CarbonPrice::Fixed(euro("CO₂-Festpreis", price, "§ 10 Abs. 2 Satz 2 BEHG", BEHG)));
     }
@@ -147,9 +191,9 @@ pub fn carbon_price_for_cost_sharing(year: i32) -> Result<Rate, Error> {
     within(
         "CO₂ price for cost sharing",
         year,
-        2021,
-        2027,
+        (2021, 2027),
         "the Umweltbundesamt publishes a year at the latest ten working days before it begins",
+        None,
     )?;
     let name = "Maßgeblicher Zertifikatepreis (CO2KostAufG)";
     Ok(match (fixed(year), year) {
@@ -184,9 +228,9 @@ pub fn carbon_price_for_network_heat(billing_year: i32) -> Result<Rate, Error> {
     within(
         "CO₂ price for network heat",
         billing_year,
-        2023,
-        2027,
+        (2023, 2027),
         "the Umweltbundesamt publishes the average of a year's auctions by 31 March of the next",
+        Some((0, 3, 31)), // § 4 Abs. 3 CO2KostAufG
     )?;
     let hundredths = match billing_year {
         2023 => 80_40,
@@ -238,7 +282,7 @@ const fn factor(year: i32, fuel: Fuel) -> (u32, u32) {
 #[doc(alias = "Emissionsfaktor")]
 #[doc(alias = "EBeV")]
 pub fn emission_factor(year: i32, fuel: Fuel) -> Result<Rate, Error> {
-    within("emission factor", year, 2021, 2027, "from 2028 most fuels move to the European system")?;
+    within("emission factor", year, (2021, 2027), "from 2028 most fuels move to the European system", None)?;
     let (name, unit, law_2022, law_2030) = match fuel {
         Fuel::NaturalGas => (
             "CO₂-Emissionsfaktor Erdgas",

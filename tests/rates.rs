@@ -39,7 +39,7 @@ fn sum_of_the_levies_matches_the_trade_press() {
 fn all_figures() -> Vec<(i32, Rate)> {
     use ConsumerGroup::*;
     let mut all = Vec::new();
-    for year in 2021..=2027 {
+    for year in 2003..=2027 {
         let mut add = |rate: Result<Rate, Error>| all.extend(rate.ok().map(|r| (year, r)));
         for group in [A, B, C, Storage] {
             for rate in levies(year, group).into_iter().flatten() {
@@ -57,14 +57,14 @@ fn all_figures() -> Vec<(i32, Rate)> {
         }
         add(carbon_price_for_cost_sharing(year));
         add(carbon_price_for_network_heat(year));
-        match carbon_price(year).unwrap() {
-            CarbonPrice::Fixed(rate) => add(Ok(rate)),
-            CarbonPrice::Auction { min, max, result, sale, later, .. } => {
+        match carbon_price(year) {
+            Ok(CarbonPrice::Fixed(rate)) => add(Ok(rate)),
+            Ok(CarbonPrice::Auction { min, max, result, sale, later, .. }) => {
                 for rate in [Some(min), Some(max), result, Some(sale), Some(later)].into_iter().flatten() {
                     add(Ok(rate));
                 }
             }
-            _ => unreachable!(),
+            _ => assert!(!CARBON_PRICE_YEARS.contains(&year)),
         }
     }
     all.push((2027, concession_fee_cap(ConcessionFee::ElectricityOffPeak)));
@@ -124,10 +124,36 @@ fn electricity_tax_as_in_the_law() {
     use ElectricityUse::*;
     // EUR/MWh in the law, ct/kWh here: one tenth.
     let per_mwh = |year, usage| electricity_tax(year, usage).unwrap().value * dec!(10);
-    for year in 2021..=2026 {
-        assert_eq!(per_mwh(year, Ordinary), dec!(20.50), "{year}"); // § 3
-        assert_eq!(per_mwh(year, RailOrTrolleybus), dec!(11.42), "{year}"); // § 9 Abs. 2
-        assert_eq!(per_mwh(year, ShorePower), dec!(0.50), "{year}"); // § 9 Abs. 3
+    // § 3 as recast from 2003-01-01 (BGBl. I 2002 S. 4602): "20,50 Euro für eine Megawattstunde".
+    for year in 2003..=2026 {
+        assert_eq!(per_mwh(year, Ordinary), dec!(20.50), "{year}");
+    }
+    // § 9 Abs. 2 from 2004-01-01 (BGBl. I 2003 S. 3076): "11,42 Euro"; in 2003 it was 10,20 Euro.
+    for year in 2004..=2026 {
+        assert_eq!(per_mwh(year, RailOrTrolleybus), dec!(11.42), "{year}");
+    }
+    // § 9 Abs. 3 from 2011-07-23 (BGBl. I 2011 S. 282, 1726): "0,50 Euro"; 2012 is its first full year.
+    for year in 2012..=2027 {
+        assert_eq!(per_mwh(year, ShorePower), dec!(0.50), "{year}");
+    }
+    // Each use from its own first year, and nothing before it.
+    for (usage, first, message) in [
+        (Ordinary, 2003, "no electricity tax for 2002: this version holds 2003 to 2027"),
+        (
+            RailOrTrolleybus,
+            2004,
+            "no electricity tax for rail and trolleybuses for 2003: this version holds 2004 to 2027",
+        ),
+        (ShorePower, 2012, "no electricity tax for shore power for 2011: this version holds 2012 to 2027"),
+    ] {
+        assert_eq!(usage.years(), first..=2027);
+        assert_eq!(electricity_tax(first - 1, usage).unwrap_err().to_string(), message);
+        for year in 1995..=2032 {
+            assert_eq!(electricity_tax(year, usage).is_ok(), usage.years().contains(&year), "{year}");
+        }
+        let source = electricity_tax(first, usage).unwrap().source;
+        assert!(source.title.contains(&format!("in force since {first}-01-01")) || usage == ShorePower);
+        assert!(source.title.contains("BGBl. I 20"), "{}", source.title);
     }
     // § 16 StromStG (BGBl. 2026 I Nr. 393): Abs. 2 "1,00 Euro für eine Megawattstunde"; Abs. 3: the rate of
     // § 9 Abs. 2 does not apply, permits allow only electricity taxed under § 3. § 9 Abs. 3 is not touched.
@@ -151,7 +177,7 @@ fn electricity_tax_as_in_the_law() {
     assert_eq!(electricity_tax(2027, ShorePower).unwrap().law, "§ 9 Abs. 3 StromStG");
     assert_eq!(
         electricity_tax(2028, Ordinary).unwrap_err().to_string(),
-        "no electricity tax for 2028: this version holds 2021 to 2027; \
+        "no electricity tax for 2028: this version holds 2003 to 2027; \
          the rate of 2027 is limited to that year, and the law has not been read for 2028"
     );
 }
@@ -215,6 +241,52 @@ fn carbon_prices_as_in_the_law() {
         assert!(rate.source.title.contains("BGBl. 2026 I Nr. 359"), "{}", rate.source.title);
     }
     assert_eq!(carbon_price_for_cost_sharing(2026).unwrap().value, (dec!(55) + dec!(65)) / dec!(2));
+}
+
+/// § 10 Abs. 2 BEHG, §§ 14, 15 BEHV: what the state sells a certificate at, one test per kind of year.
+#[test]
+fn a_fixed_year_admits_its_price_alone() {
+    for (year, price) in
+        [(2021, dec!(25)), (2022, dec!(30)), (2023, dec!(30)), (2024, dec!(45)), (2025, dec!(55))]
+    {
+        let law = carbon_price(year).unwrap();
+        assert!(law.admits(price) && law.admits(price + dec!(0.00)), "{year}");
+        for other in [price - dec!(0.01), price + dec!(0.01), dec!(0), -price, Decimal::MAX, Decimal::MIN] {
+            assert!(!law.admits(other), "{year} {other}");
+        }
+    }
+    // 30 EUR was the price of 2022 and 2023, 55 EUR is in the corridor of 2026 and 2027.
+    let years =
+        |price| CARBON_PRICE_YEARS.filter(|&y| carbon_price(y).unwrap().admits(price)).collect::<Vec<_>>();
+    assert_eq!(years(dec!(30)), [2022, 2023]);
+    assert_eq!(years(dec!(55)), [2025, 2026, 2027]);
+}
+
+#[test]
+fn an_auction_year_admits_the_corridor_and_the_two_later_prices() {
+    for (year, sale, later) in [(2026, dec!(68), dec!(70)), (2027, dec!(71), dec!(73))] {
+        let law = carbon_price(year).unwrap();
+        for price in [dec!(55), dec!(55.01), dec!(60), dec!(64.99), dec!(65), dec!(65.000), sale, later] {
+            assert!(law.admits(price), "{year} {price}");
+        }
+        let between = (sale + later) / dec!(2);
+        for price in [dec!(54.99), dec!(65.01), dec!(66.50), sale - dec!(0.01), between, later + dec!(0.01)] {
+            assert!(!law.admits(price), "{year} {price}");
+        }
+        for price in [dec!(0), dec!(-60), Decimal::MAX, Decimal::MIN] {
+            assert!(!law.admits(price), "{year} {price}");
+        }
+    }
+    // Each year's later prices are its own.
+    assert!(!carbon_price(2026).unwrap().admits(dec!(71)) && !carbon_price(2027).unwrap().admits(dec!(68)));
+}
+
+#[test]
+fn the_carbon_price_years_are_the_years_with_an_answer() {
+    assert_eq!(CARBON_PRICE_YEARS, 2021..=2027);
+    for year in 2015..=2032 {
+        assert_eq!(carbon_price(year).is_ok(), CARBON_PRICE_YEARS.contains(&year), "{year}");
+    }
 }
 
 #[test]
@@ -293,7 +365,7 @@ fn a_cost_is_exact_or_an_error() {
 
 #[test]
 fn a_missing_year_is_an_error_that_names_the_years_held() {
-    for year in [i32::MIN, 0, 2020, 2028, i32::MAX] {
+    for year in [i32::MIN, 0, 2002, 2028, i32::MAX] {
         assert!(electricity_tax(year, ElectricityUse::Ordinary).is_err());
         assert!(levies(year, ConsumerGroup::A).is_err());
         assert!(chp_levy(year).is_err());
@@ -307,6 +379,31 @@ fn a_missing_year_is_an_error_that_names_the_years_held() {
             assert!(emission_factor(year, fuel).is_err());
             assert!(carbon_cost(year, fuel, dec!(55)).is_err());
         }
+    }
+    // § 11 EnFG and § 4 Abs. 3 CO2KostAufG name a day; no other law does.
+    let due = |error: Error| match error {
+        Error::NoData { due, .. } => due,
+        _ => panic!("{error}"),
+    };
+    let day = |year, month, day| Some(Date { year, month, day });
+    assert_eq!(due(chp_levy(2028).unwrap_err()), day(2027, 10, 25));
+    assert_eq!(due(offshore_levy(2030).unwrap_err()), day(2029, 10, 25));
+    assert_eq!(due(grid_use_surcharge(2028, ConsumerGroup::C).unwrap_err()), day(2027, 10, 25));
+    assert_eq!(due(levies(i32::MAX, ConsumerGroup::A).unwrap_err()), day(i32::MAX - 1, 10, 25));
+    assert_eq!(due(carbon_price_for_network_heat(2028).unwrap_err()), day(2028, 3, 31));
+    assert_eq!(day(2027, 10, 25).unwrap().to_string(), "2027-10-25");
+    assert!(day(2027, 10, 25) < day(2028, 3, 31));
+    for early in [chp_levy(2022), chp_levy(i32::MIN), carbon_price_for_network_heat(2022)] {
+        assert_eq!(due(early.unwrap_err()), None);
+    }
+    for unscheduled in [
+        electricity_tax(2028, ElectricityUse::Ordinary),
+        energy_tax(2028, Fuel::NaturalGas),
+        carbon_price_for_cost_sharing(2028),
+        emission_factor(2028, Fuel::NaturalGas),
+        carbon_price(2028).map(|_| unreachable!()),
+    ] {
+        assert_eq!(due(unscheduled.unwrap_err()), None);
     }
     // Before the first year a hint about the next publication would not help.
     assert_eq!(

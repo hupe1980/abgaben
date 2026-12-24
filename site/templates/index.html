@@ -23,7 +23,7 @@
       "dateModified": {{ config.extra.reviewed | json_encode | safe }},
       "license": ["https://spdx.org/licenses/MIT.html", "https://spdx.org/licenses/Apache-2.0.html"],
       "url": {{ (config.base_url ~ "/") | json_encode | safe }},
-      "keywords": "Stromsteuer, Energiesteuer, KWKG-Umlage, Offshore-Netzumlage, § 19 StromNEV-Umlage, Aufschlag für besondere Netznutzung, Konzessionsabgabe, BEHG, CO₂-Preis, CO2KostAufG, Emissionsfaktor, Stromsteuer 2027, Stromsteuersenkung, Haushaltsbegleitgesetz 2027, Umlagen 2027, Rust, no_std"
+      "keywords": "Stromsteuer, Energiesteuer, KWKG-Umlage, Offshore-Netzumlage, § 19 StromNEV-Umlage, Aufschlag für besondere Netznutzung, Konzessionsabgabe, BEHG, CO₂-Preis, CO2KostAufG, Emissionsfaktor, Stromsteuer 2027, Stromsteuer seit 2003, Stromsteuersenkung, Haushaltsbegleitgesetz 2027, Umlagen 2027, Rust, no_std"
     },
     {
       "@type": "FAQPage",
@@ -47,7 +47,7 @@
     <p class="eyebrow">Rust crate · German energy law · MIT or Apache-2.0</p>
     <h1>German energy levies and taxes by year, <span class="accent">each with its law and source</span></h1>
     <p class="lede">Stromsteuer, Energiesteuer, the levies on electricity, the ceilings of the Konzessionsabgabe and
-      the CO₂ price under the BEHG, from 2021 to 2027. Every figure carries its official name, its paragraph, a link
+      the CO₂ price under the BEHG, by calendar year up to 2027. Every figure carries its official name, its paragraph, a link
       to the page it was read from and the day it was read.</p>
     <div class="cta">
       <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md') }}">Get started</a>

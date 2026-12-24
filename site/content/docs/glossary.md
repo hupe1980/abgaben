@@ -105,7 +105,7 @@ text = "A customer outside the standard tariff. On low voltage: more than 30 kW 
 [[extra.terms]]
 term = "Stromsteuer"
 en = "electricity tax"
-text = "The tax on electricity under the Stromsteuergesetz: 20.50 EUR/MWh (§ 3 StromStG), reduced for rail and shore power (§ 9); in 2027 1 EUR/MWh for all but shore power (§ 16). `electricity_tax`."
+text = "The tax on electricity under the Stromsteuergesetz: 20.50 EUR/MWh since 2003 (§ 3 StromStG), reduced for rail and shore power (§ 9); in 2027 1 EUR/MWh for all but shore power (§ 16). `electricity_tax`."
 
 [[extra.terms]]
 term = "Überschussmengenpreis"

@@ -47,15 +47,16 @@ fn main() -> Result<(), abgaben::Error> {
 
 | | Electricity | Natural gas, heating oil, liquid gas |
 |---|---|---|
-| Tax | Stromsteuer 2021–2027, with the reduced rates for rail and shore power | Energiesteuer for heating 2021–2027 |
+| Tax | Stromsteuer 2003–2027, with the reduced rates for rail (from 2004) and shore power (from 2012) | Energiesteuer for heating 2021–2027 |
 | Levies | KWKG-Umlage, Offshore-Netzumlage and the Aufschlag für besondere Netznutzung (§ 19 StromNEV) by consumer group, 2023–2027 | – |
 | Concession fee | ceilings by size of municipality | the same, for gas |
-| CO₂ | – | BEHG price 2021–2027 with every stage of the 2026 and 2027 sales; the prices landlords and tenants share by, 2021–2027, and for district heating, 2023–2027; CO₂ per billed kWh, litre or kilogram, and what it costs at your price |
+| CO₂ | – | BEHG price 2021–2027 with every stage of the 2026 and 2027 sales, and a check whether a stated price is one of them; the prices landlords and tenants share by, 2021–2027, and for district heating, 2023–2027; CO₂ per billed kWh, litre or kilogram, and what it costs at your price |
 
 ## What you can rely on
 
 - **A missing year is an error,** never last year's rate. The error says which years are held and when the next one
-  is published.
+  is published, with the day where the law sets one (`Error::NoData::due`). `LEVY_YEARS`, `CARBON_PRICE_YEARS` and
+  `ElectricityUse::years` hold the years, to ask before you call.
 - **Every figure explains itself:** `{:#}` prints name, figure and law; `rate.source` has the link and the reading
   date; `rate.reservation` says why a figure may still change.
 - **Exact.** Decimals only, net of value added tax. A product that would have to be rounded is an error, not a
@@ -72,7 +73,8 @@ fn main() -> Result<(), abgaben::Error> {
   kilowatt-hour.
 - **There is more than one CO₂ price in 2026 and 2027.** Certificates are auctioned within a corridor (55 to 65 EUR;
   every auction of 2026 ended at 65), then sold at 68 or 71 EUR, then for a limited time at 70 or 73 EUR. What a
-  supplier passes on depends on what it bought when. `carbon_price` returns every stage.
+  supplier passes on depends on what it bought when. `carbon_price` returns every stage, and
+  `CarbonPrice::admits` tells whether a price someone states is one of them.
 - **Landlords and tenants share by prices of their own.** 65 EUR for fuel delivered in 2027
   (`carbon_price_for_cost_sharing`), but 80.63 EUR on bills issued in 2027 for district heating from plants in the
   European trading system (`carbon_price_for_network_heat`).

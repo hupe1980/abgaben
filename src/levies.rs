@@ -1,3 +1,5 @@
+use core::ops::RangeInclusive;
+
 use crate::{Decimal, Error, Rate, Source, Unit, milli};
 
 /// The group a kilowatt-hour falls into for the [`grid_use_surcharge`].
@@ -65,6 +67,18 @@ const GRID_USE_A: &[Published] = published! {
         2025 = 1_558, 2026 = 1_559, 2027 = 2_027
     }
 };
+
+/// The years for which the levies on electricity are held.
+///
+/// ```
+/// use abgaben::{ConsumerGroup, LEVY_YEARS, levies};
+/// for year in LEVY_YEARS {
+///     let [chp, offshore, grid_use] = levies(year, ConsumerGroup::A)?;
+///     println!("{year}: {chp}, {offshore}, {grid_use}");
+/// }
+/// # Ok::<(), abgaben::Error>(())
+/// ```
+pub const LEVY_YEARS: RangeInclusive<i32> = CHP[0].year..=CHP[CHP.len() - 1].year;
 
 fn published(what: &'static str, table: &[Published], year: i32, law: &'static str) -> Result<Rate, Error> {
     let row = table.iter().find(|row| row.year == year).ok_or(Error::NoData {
@@ -156,9 +170,9 @@ pub fn grid_use_surcharge(year: i32, group: ConsumerGroup) -> Result<Rate, Error
 #[cfg(test)]
 mod tests {
     #[test]
-    fn tables_have_no_gaps() {
+    fn every_table_holds_every_year() {
         for table in [super::CHP, super::OFFSHORE, super::GRID_USE_A] {
-            assert!(table.windows(2).all(|w| w[0].year + 1 == w[1].year));
+            assert!(table.iter().map(|row| row.year).eq(super::LEVY_YEARS));
         }
     }
 }

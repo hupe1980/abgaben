@@ -2,10 +2,10 @@
 title = "Heating: energy tax and CO₂"
 description = "Energiesteuer and CO₂ per billed kWh of natural gas, litre of heating oil and kg of liquid gas (EBeV), the Brennwert trap, and the CO₂ cost at any price."
 weight = 40
-updated = 2026-12-11
+updated = 2026-12-24
 
 [extra]
-search_title = "Energiesteuer and CO₂ per kWh of gas, litre of heating oil, kg of liquid gas"
+search_title = "Energiesteuer and CO₂ per kWh of gas and litre of oil"
 +++
 
 Three fuels heat most German buildings that do not run on electricity or district heating. For each, abgaben
@@ -16,6 +16,8 @@ holds the energy tax and the CO₂ that one billed unit counts for. `Fuel` names
 | `NaturalGas` (Erdgas) | kWh of gross calorific value | 0.55 ct/kWh | 0.18139464 kg/kWh |
 | `HeatingOil` (Heizöl EL) | litre | 6.135 ct/l | 2.676284 kg/l |
 | `LiquidGas` (Flüssiggas) | kilogram | 6.06 ct/kg | 3.013 kg/kg |
+
+District heating has no standard factor, but a [CO₂ price of its own](@/docs/co2.md#network-heat).
 
 ## Energy tax {#energy-tax}
 

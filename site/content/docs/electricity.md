@@ -1,11 +1,11 @@
 +++
 title = "Electricity: tax and levies"
-description = "Stromsteuer 2027 (0.1 ct/kWh, § 16 StromStG) and 2026 (2.05 ct/kWh), KWKG-Umlage, Offshore-Netzumlage and Aufschlag für besondere Netznutzung (§ 19 StromNEV) by year and consumer group, with sources."
+description = "Stromsteuer 2027 (0.1 ct/kWh) and 2026 (2.05 ct/kWh), KWKG-Umlage, Offshore-Netzumlage and § 19 StromNEV surcharge by year and consumer group, with sources."
 weight = 30
-updated = 2026-12-20
+updated = 2026-12-24
 
 [extra]
-search_title = "Stromsteuer 2027 (0.1 ct/kWh) and Umlagen 2027: KWKG, Offshore, § 19 StromNEV"
+search_title = "Stromsteuer 2027 and Umlagen 2027: KWKG, Offshore, § 19"
 +++
 
 Besides the energy and the grid fees, a German electricity bill carries one tax and three levies on every
@@ -15,12 +15,12 @@ net of value added tax.
 ## Electricity tax {#tax}
 
 The Stromsteuer is set by § 3 of the Stromsteuergesetz (StromStG): 20.50 EUR per megawatt-hour, which is
-2.05 ct/kWh, unchanged from 2003 to 2026. Two uses pay a reduced rate, each with a permit from the customs office.
+2.05 ct/kWh. Two uses pay a reduced rate, each with a permit from the customs office.
 
-**2027 only:** § 16 StromStG (Haushaltsbegleitgesetz 2027) sets the EU minimum of 1 EUR/MWh, 0.1 ct/kWh, for
-every customer, rail included; shore power is unchanged. Bundestag and Bundesrat passed it in November and
-December 2026 ([Drucksache 688/26](https://www.bundesrat.de/drs.html?id=688-26)); until it is promulgated the
-2027 figures carry a [reservation](@/docs/answers-and-errors.md#reservation).
+**2027 only:** § 16 StromStG (Haushaltsbegleitgesetz 2027)
+sets the EU minimum of 1 EUR/MWh, 0.1 ct/kWh, for
+every customer, rail included; shore power is unchanged
+([BGBl. 2026 I Nr. 393](https://www.recht.bund.de/bgbl/1/2026/393/VO.html)).
 
 | Use | 2026 | 2027 | Law | In code |
 |---|--:|--:|---|---|
@@ -37,11 +37,10 @@ assert_eq!(rail.to_string(), "1.142 ct/kWh");
 
 let tax = electricity_tax(2027, ElectricityUse::Ordinary).unwrap();
 assert_eq!(format!("{tax:#}"), "Stromsteuer: 0.1 ct/kWh (§ 16 Abs. 2 StromStG)");
-assert!(tax.reservation.unwrap().contains("not yet promulgated"));
 ```
 
 A bill spanning 2026 and 2027 shows both rates in ct/kWh; without a reading on 1 January the consumption is split
-by time, weighted by season (§ 118 Abs. 55 EnWG). Ask for each year; the split is yours. 2028 is not held.
+by time, weighted by season (§ 118 Abs. 55 EnWG). Ask for each year; the split is yours.
 
 Exemptions (§ 9 Abs. 1 StromStG) and refunds that a company claims afterwards, such as for manufacturing
 (§§ 9a, 9b StromStG), are not rates. abgaben leaves them to you.
@@ -50,7 +49,7 @@ Exemptions (§ 9 Abs. 1 StromStG) and refunds that a company claims afterwards, 
 
 The four transmission system operators (50Hertz, Amprion, TenneT, TransnetBW) set three levies each year and
 publish them on [netztransparenz.de](https://www.netztransparenz.de) by 25 October of the year before
-(§ 12 EnFG). Since 2023 the Energiefinanzierungsgesetz (EnFG) governs all three.
+(§ 11 EnFG). Since 2023 the Energiefinanzierungsgesetz (EnFG) governs all three.
 
 | Levy | What it pays for | Law | In code |
 |---|---|---|---|
@@ -92,11 +91,16 @@ assert_eq!(grid_use_surcharge(2025, ConsumerGroup::A).unwrap().name, "Aufschlag 
 
 ### Which rate counts {#which-rate}
 
-For 2024 abgaben holds 0.643 ct/kWh, the rate in force after the operators raised it in December 2023. The 2027
-rate of 2.027 ct/kWh is final: the operators' grid tariffs of 7 December 2026 include the federal grant
-(§ 24d EnWG) it was published under.
+For 2024 the operators published two rates. abgaben holds the one in force, 0.643 ct/kWh, not the first one.
 
 ## Years held {#years}
 
-The tax from 2021, the levies from 2023 to 2027. The levies for 2028 are published by 25 October 2027; until
-then `levies(2028, …)` is an [error](@/docs/answers-and-errors.md#errors) that says so.
+The tax from 2021 to 2027, the levies from 2023 to 2027. `LEVY_YEARS` holds the range, to list or load them all; any
+other year is an [error](@/docs/answers-and-errors.md#errors).
+
+```rust
+use abgaben::{ConsumerGroup, LEVY_YEARS, levies};
+
+assert_eq!(LEVY_YEARS, 2023..=2027);
+assert!(LEVY_YEARS.all(|year| levies(year, ConsumerGroup::A).is_ok()));
+```

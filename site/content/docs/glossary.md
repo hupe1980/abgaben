@@ -2,7 +2,7 @@
 title = "Glossary"
 description = "German energy tax and levy terms in plain English: Stromsteuer, Umlage, Konzessionsabgabe, BEHG, Brennwert, CO2KostAufG, each with its abgaben function."
 weight = 90
-updated = 2026-12-20
+updated = 2026-12-24
 
 [extra]
 search_title = "Glossary of German energy taxes and levies"
@@ -35,12 +35,12 @@ text = "The energy of a fuel including the heat in its water vapour. Natural gas
 [[extra.terms]]
 term = "CO2KostAufG"
 en = "Carbon Dioxide Cost Allocation Act"
-text = "Kohlendioxidkostenaufteilungsgesetz: splits the CO₂ cost of heating a rented home between landlord and tenant. § 4 sets the price it is computed with. `carbon_price_for_cost_sharing`."
+text = "Kohlendioxidkostenaufteilungsgesetz: splits the CO₂ cost of heating a rented home between landlord and tenant. § 4 sets the price it is computed with, § 3 Abs. 4 the one for district heating. `carbon_price_for_cost_sharing`, `carbon_price_for_network_heat`."
 
 [[extra.terms]]
 term = "DEHSt"
 en = "German Emissions Trading Authority"
-text = "Deutsche Emissionshandelsstelle im Umweltbundesamt: runs the national emissions trading system and publishes the auction results."
+text = "Deutsche Emissionshandelsstelle im Umweltbundesamt: runs the national emissions trading system and publishes the auction results and the prices of the CO2KostAufG."
 
 [[extra.terms]]
 term = "EBeV"
@@ -50,12 +50,22 @@ text = "Emissionsberichterstattungsverordnung: holds the standard calorific valu
 [[extra.terms]]
 term = "EnFG"
 en = "Energy Financing Act"
-text = "Energiefinanzierungsgesetz: since 2023 the common rules for the levies on electricity, their publication by 25 October (§ 12) and their privileges."
+text = "Energiefinanzierungsgesetz: since 2023 the common rules for the levies on electricity, their publication by 25 October (§ 11) and their privileges."
 
 [[extra.terms]]
 term = "Energiesteuer"
 en = "energy tax"
 text = "The tax on fuels under the Energiesteuergesetz (EnergieStG). For heating: 5.50 EUR/MWh on natural gas, 61.35 EUR per 1,000 l on heating oil, 60.60 EUR per 1,000 kg on liquid gas. `energy_tax`."
+
+[[extra.terms]]
+term = "EU-ETS 1"
+en = "European emissions trading system"
+text = "The European trading system for power plants and industry, large heating plants included. Its German auctions set the CO₂ price for the heat such plants feed into a network."
+
+[[extra.terms]]
+term = "Fernwärme"
+en = "district heating"
+text = "Heat from a network (Wärmenetz). For the part from EU-ETS 1 plants landlord and tenant share by a CO₂ price of its own, by the year of the bill. `carbon_price_for_network_heat`."
 
 [[extra.terms]]
 term = "Heizwert"
@@ -95,7 +105,7 @@ text = "A customer outside the standard tariff. On low voltage: more than 30 kW 
 [[extra.terms]]
 term = "Stromsteuer"
 en = "electricity tax"
-text = "The tax on electricity under the Stromsteuergesetz: 20.50 EUR/MWh (§ 3 StromStG), reduced for rail and shore power (§ 9); for 2027 only 1 EUR/MWh for all but shore power (§ 16). `electricity_tax`."
+text = "The tax on electricity under the Stromsteuergesetz: 20.50 EUR/MWh (§ 3 StromStG), reduced for rail and shore power (§ 9); in 2027 1 EUR/MWh for all but shore power (§ 16). `electricity_tax`."
 
 [[extra.terms]]
 term = "Überschussmengenpreis"

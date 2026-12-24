@@ -11,6 +11,7 @@
 //! | Ceiling of the concession fee (Konzessionsabgabe) | [`concession_fee_cap`] | as in force |
 //! | National CO₂ price (BEHG) | [`carbon_price`] | 2021–2027 |
 //! | CO₂ price for sharing costs between landlord and tenant | [`carbon_price_for_cost_sharing`] | 2021–2027 |
+//! | The same for heat from a network with EU ETS 1 plants, by the year of the bill | [`carbon_price_for_network_heat`] | 2023–2027 |
 //! | CO₂ per kilowatt-hour, litre or kilogram of fuel | [`emission_factor`] | 2021–2027 |
 //! | CO₂ cost of the same at your certificate price | [`carbon_cost`] | 2021–2027 |
 //!
@@ -69,10 +70,13 @@ mod taxes;
 
 use core::fmt;
 
-pub use carbon::{CarbonPrice, carbon_cost, carbon_price, carbon_price_for_cost_sharing, emission_factor};
+pub use carbon::{
+    CarbonPrice, carbon_cost, carbon_price, carbon_price_for_cost_sharing, carbon_price_for_network_heat,
+    emission_factor,
+};
 pub use concession::{ConcessionFee, Municipality, concession_fee_cap};
 pub use fuel::Fuel;
-pub use levies::{ConsumerGroup, chp_levy, grid_use_surcharge, levies, offshore_levy};
+pub use levies::{ConsumerGroup, LEVY_YEARS, chp_levy, grid_use_surcharge, levies, offshore_levy};
 pub use rust_decimal::Decimal;
 pub use taxes::{ElectricityUse, electricity_tax, energy_tax};
 

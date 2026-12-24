@@ -18,29 +18,23 @@ pub enum ElectricityUse {
 
 const NEXT: &str = "the law has not been read for later years";
 
-/// The Haushaltsbegleitgesetz 2027 as the Bundestag passed it and the Bundesrat let it pass, until it is in the
-/// Federal Law Gazette.
-const PASSED_2027: Source = Source {
-    title: "Haushaltsbegleitgesetz 2027, Art. 15 (§ 16 StromStG), Gesetzesbeschluss, BR-Drucksache 688/26",
-    url: "https://www.bundesrat.de/drs.html?id=688-26",
-    read: "2026-12-20",
+/// § 16 StromStG, which replaces § 3 and § 9 Abs. 2 in 2027.
+const GAZETTE_2027: Source = Source {
+    title: "Haushaltsbegleitgesetz 2027, Art. 15 (§ 16 StromStG), BGBl. 2026 I Nr. 393 of 2026-12-21",
+    url: "https://www.recht.bund.de/bgbl/1/2026/393/regelungstext.pdf?__blob=publicationFile",
+    read: "2026-12-24",
 };
-const NOT_PROMULGATED: &str = "passed by the Bundestag on 2026-11-27 and by the Bundesrat on 2026-12-18 \
-    (Drucksache 688/26), not yet promulgated; in force from 2027-01-01 for 2027 only";
 
 /// The electricity tax (Stromsteuer) for a calendar year.
 ///
 /// For 2027 only, § 16 StromStG lowers the ordinary rate to the EU minimum of 1 EUR/MWh and suspends the reduced
-/// rate for rail and trolleybuses, which then pay the same. Until the law is in the Federal Law Gazette these two
-/// figures carry a [`reservation`](Rate::reservation). A bill that spans 2026 and 2027 shows both rates (§ 118
-/// Abs. 55 EnWG as passed).
+/// rate for rail and trolleybuses, which then pay the same. A bill that spans 2026 and 2027 shows both rates
+/// (§ 118 Abs. 55 EnWG).
 ///
 /// ```
 /// use abgaben::{ElectricityUse, electricity_tax};
 /// assert_eq!(electricity_tax(2026, ElectricityUse::Ordinary)?.to_string(), "2.05 ct/kWh");
-/// let tax = electricity_tax(2027, ElectricityUse::Ordinary)?;
-/// assert_eq!(tax.to_string(), "0.1 ct/kWh");
-/// assert!(tax.reservation.is_some()); // passed, not yet promulgated
+/// assert_eq!(electricity_tax(2027, ElectricityUse::Ordinary)?.to_string(), "0.1 ct/kWh");
 /// # Ok::<(), abgaben::Error>(())
 /// ```
 ///
@@ -56,17 +50,17 @@ pub fn electricity_tax(year: i32, usage: ElectricityUse) -> Result<Rate, Error> 
         2027,
         "the rate of 2027 is limited to that year, and the law has not been read for 2028",
     )?;
-    let passed = |law| Rate {
+    let in_2027 = |law| Rate {
         name: "Stromsteuer",
         value: milli(100).normalize(),
         unit: Unit::CentPerKwh,
         law,
-        source: PASSED_2027,
-        reservation: Some(NOT_PROMULGATED),
+        source: GAZETTE_2027,
+        reservation: None,
     };
     let (name, thousandths, law, url) = match usage {
-        ElectricityUse::Ordinary if year == 2027 => return Ok(passed("§ 16 Abs. 2 StromStG")),
-        ElectricityUse::RailOrTrolleybus if year == 2027 => return Ok(passed("§ 16 Abs. 3 StromStG")),
+        ElectricityUse::Ordinary if year == 2027 => return Ok(in_2027("§ 16 Abs. 2 StromStG")),
+        ElectricityUse::RailOrTrolleybus if year == 2027 => return Ok(in_2027("§ 16 Abs. 3 StromStG")),
         ElectricityUse::Ordinary => {
             ("Stromsteuer", 2_050, "§ 3 StromStG", "https://www.gesetze-im-internet.de/stromstg/__3.html")
         }
@@ -88,7 +82,11 @@ pub fn electricity_tax(year: i32, usage: ElectricityUse) -> Result<Rate, Error> 
         value: milli(thousandths).normalize(),
         unit: Unit::CentPerKwh,
         law,
-        source: Source { title: "StromStG, last amended 2025-12-22", url, read: "2026-12-11" },
+        source: Source {
+            title: "StromStG, as amended by BGBl. 2026 I Nr. 393 of 2026-12-21",
+            url,
+            read: "2026-12-24",
+        },
         reservation: None,
     })
 }

@@ -26,8 +26,6 @@ fn main() -> Result<(), abgaben::Error> {
     // Name, figure, unit and law in one line.
     let tax = electricity_tax(2027, ElectricityUse::Ordinary)?;
     assert_eq!(format!("{tax:#}"), "Stromsteuer: 0.1 ct/kWh (§ 16 Abs. 2 StromStG)");
-    // Passed by both chambers, not yet in the Federal Law Gazette: the answer says so.
-    assert!(tax.reservation.is_some());
 
     // The three levies on a household's kilowatt-hour, each with its source.
     for levy in levies(2027, ConsumerGroup::A)? {
@@ -52,7 +50,7 @@ fn main() -> Result<(), abgaben::Error> {
 | Tax | Stromsteuer 2021–2027, with the reduced rates for rail and shore power | Energiesteuer for heating 2021–2027 |
 | Levies | KWKG-Umlage, Offshore-Netzumlage and the Aufschlag für besondere Netznutzung (§ 19 StromNEV) by consumer group, 2023–2027 | – |
 | Concession fee | ceilings by size of municipality | the same, for gas |
-| CO₂ | – | BEHG price 2021–2027 with every stage of the 2026 and 2027 sales; the price landlords and tenants share by, 2021–2027; CO₂ per billed kWh, litre or kilogram, and what it costs at your price |
+| CO₂ | – | BEHG price 2021–2027 with every stage of the 2026 and 2027 sales; the prices landlords and tenants share by, 2021–2027, and for district heating, 2023–2027; CO₂ per billed kWh, litre or kilogram, and what it costs at your price |
 
 ## What you can rely on
 
@@ -63,8 +61,8 @@ fn main() -> Result<(), abgaben::Error> {
 - **Exact.** Decimals only, net of value added tax. A product that would have to be rounded is an error, not a
   silently rounded number.
 - **Checked against the source.** The tests hold every figure a second time, typed from the publication, and
-  [a script](tools/check_sources.py) reads the operators' pages and the laws again every week. It also fails on the
-  day after a publication that the crate is waiting for.
+  [a script](tools/check_sources.py) compares them with the official pages before every release. It fails if a law was
+  amended or a publication is due.
 - **Small.** `no_std`, no allocation, no I/O, one dependency (`rust_decimal`). Optional `serde`.
 
 ## Four traps it keeps you out of
@@ -75,9 +73,9 @@ fn main() -> Result<(), abgaben::Error> {
 - **There is more than one CO₂ price in 2026 and 2027.** Certificates are auctioned within a corridor (55 to 65 EUR;
   every auction of 2026 ended at 65), then sold at 68 or 71 EUR, then for a limited time at 70 or 73 EUR. What a
   supplier passes on depends on what it bought when. `carbon_price` returns every stage.
-- **Landlords and tenants share by a price of their own.** From 2027 it is the average of the previous year's
-  auctions, which the Umweltbundesamt publishes in December: 65 EUR for 2027. `carbon_price_for_cost_sharing`
-  holds it.
+- **Landlords and tenants share by prices of their own.** 65 EUR for fuel delivered in 2027
+  (`carbon_price_for_cost_sharing`), but 80.63 EUR on bills issued in 2027 for district heating from plants in the
+  European trading system (`carbon_price_for_network_heat`).
 - **The Stromsteuer of 2027 is a one-year rate.** 0.1 ct/kWh instead of 2.05, and rail loses its reduction. A bill
   spanning 2026 and 2027 shows both rates; ask `electricity_tax` for each year.
 

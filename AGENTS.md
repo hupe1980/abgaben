@@ -9,10 +9,10 @@ German energy levies and taxes by year as a `no_std` Rust library. One crate, on
 | `src/fuel.rs` | `Fuel`: natural gas, heating oil, liquid gas |
 | `tests/rates.rs` | every figure typed a second time from the publication |
 | `examples/rates.rs` | writes `RATES.md`, every figure on one page |
-| `tools/check_sources.py` | reads the official pages again and compares; `DUE` lists the publications awaited |
+| `tools/check_sources.py` | reads the official pages and each law's last amendment again and compares; `DUE` lists the publications awaited |
 | `site/` | the website (Zola) |
 
-`just ci` runs everything CI runs; `just sources` runs the check against the official pages; `just rates-write`
+`just ci` runs everything CI runs; `just sources` runs the check against the official pages (before every release: GitHub's machines cannot read all of them); `just rates-write`
 writes `RATES.md` again after a change to a table; `just site` serves the website.
 
 ## Rules

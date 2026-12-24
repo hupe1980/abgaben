@@ -7,7 +7,7 @@
   <text x="80" y="372" font-family="Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#2dd4bf">— in Rust, each with its law and source</text>
   <g font-family="Helvetica, Arial, sans-serif" font-size="28" fill="#a1a1aa">
     <text x="80" y="470">Stromsteuer · Energiesteuer · KWKG · Offshore · § 19 StromNEV · BEHG</text>
-    <text x="80" y="520">no_std · exact decimals · checked against the official pages every week</text>
+    <text x="80" y="520">no_std · exact decimals · checked against the official pages</text>
   </g>
   <g>
     <rect x="80" y="560" width="212" height="14" fill="#2dd4bf"/>

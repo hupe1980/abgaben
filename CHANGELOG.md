@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.1 (2026-12-24)
+
+### Added
+
+- `carbon_price_for_network_heat(billing_year)`: the CO₂ price for sharing the cost of heat from EU ETS 1 plants
+  (§ 3 Abs. 4 Nr. 4 b CO2KostAufG), for bills issued in 2023 to 2027.
+- `LEVY_YEARS`: the years for which the levies are held.
+
+### Changed
+
+- The Stromsteuer of 2027 is promulgated (BGBl. 2026 I Nr. 393): `electricity_tax(2027, Ordinary | RailOrTrolleybus)`
+  has no reservation and cites the Gazette. The values are the same.
+- The source check watches the last amendment of every law, reads hosts in parallel, and warns on its weekly run about
+  a host that does not answer, instead of failing.
+
+### Fixed
+
+- `RATES.md` lists every law a row rests on, not only the newest.
+- The documentation names § 11 EnFG, not § 12, for the publication of the levies by 25 October.
+
 ## 0.3.0 (2026-12-20)
 
 The law of 2027. No API change.

@@ -3,17 +3,20 @@
 
     python3 -I tools/check_sources.py            # read every page; needs the network
     python3 -I tools/check_sources.py --offline  # only: is every address on RATES.md watched, and over https?
+    python3 -I tools/check_sources.py --silent-hosts-warn  # on a schedule: a host that answers nothing is a warning
 
-Exit code 1 means: a page no longer shows a figure the crate holds, a page could not be read, an address of
-RATES.md is not watched, or a publication is due. Read the page, then change the crate by hand; this script
-never changes a file. Standard library only.
+Exit code 1 means: a page no longer shows a figure the crate holds, a law was amended since it was read, a page
+could not be read, an address of RATES.md is not watched, or a publication is due. Read the page, then change the
+crate by hand; this script never changes a file. Standard library only.
 """
+import concurrent.futures
 import datetime
 import html
 import pathlib
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -45,14 +48,11 @@ CHECKS += [
     (url("https://www.netztransparenz.de/de-de/Über-uns/Netzentgelte"),
      ["Finale bundeseinheitliche Netznutzungsentgelte 2027", "Zuschuss in Höhe von 5,525 Milliarden Euro"]),
     (LAW + "stromstg/__3.html", ["20,50 Euro für eine Megawattstunde"]),
-    # 2027: § 16 StromStG as passed. The Drucksache's text sits in fonts the standard library cannot read: the
-    # address must still serve it, and the Bundesrat's own page states the rate and that it passed.
-    ("https://www.bundesrat.de/drs.html?id=688-26", [r"^%PDF", r"Drucksache 688/26"]),
-    ("https://www.bundesrat.de/DE/plenum/bundesrat-kompakt/26/1071/01b.html", [
-        "von 2,05 Cent auf den europäischen Mindestsatz von 0,1 Cent pro Kilowattstunde",
-        "Haushaltsbegleitgesetz 2027 befasst und dieses passieren lassen",
-        "gilt ab dem 1. Januar 2027 und ist zunächst auf ein Jahr befristet",
+    # § 16 StromStG for 2027. The Gazette's page states the MD5 of its PDF: this is the one that was read.
+    ("https://www.recht.bund.de/bgbl/1/2026/393/VO.html", [
+        "Haushaltsbegleitgesetz 2027 BGBl. 2026 I Nr. 393 vom 21.12.2026", "8481d2f477f4655739f2052f175f5ab9",
     ]),
+    ("https://www.recht.bund.de/bgbl/1/2026/393/regelungstext.pdf?__blob=publicationFile", ["^%PDF"]),
     (LAW + "stromstg/__9.html", ["11,42 Euro für eine Megawattstunde", "0,50 Euro für eine Megawattstunde"]),
     (LAW + "energiestg/__2.html", [
         "mit einem Schwefelgehalt von höchstens 50 mg/kg 61,35 EUR",
@@ -83,7 +83,9 @@ CHECKS += [
     ("https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/Kohlendioxidkostenaufteilungsgesetz/"
      "kohlendioxidkostenaufteilungsgesetz_node.html", [
         "Im Zeitraum vom 01.01.2027 bis zum 31.12.2027 beträgt daher der maßgebliche Preis je Emissionszertifikat: 65 Euro",
-    ]),
+        # Bills issued in a year take the average of the year before; the page once writes it "202 4".
+    ] + [rf"für Rechnungsstellungen im Kalenderjahr {y} .{{0,330}}Zertifikatepreis 202 ?{y - 2021} betrug {v} Euro"
+         for y, v in [(2023, "80,40"), (2024, "83,68"), (2025, "65,01"), (2026, "73,86"), (2027, "80,63")]]),
     (LAW + "co2kostaufg/__4.html", [
         "bis einschließlich zum Jahr 2025 dem Festpreis",
         "im Jahr 2026: Dem Mittelwert des Preiskorridors",
@@ -101,15 +103,28 @@ CHECKS += [
     ]),
 ]
 
+# The last amendment of each law when it was read. An amendment can change a figure elsewhere in the law: § 16 StromStG
+# set the rate of 2027 while § 3 still read 20.50 EUR. Read the amendment, then write it down here.
+CHECKS += [(LAW + page, patterns) for page, patterns in [
+    ("stromstg/BJNR037810999.html", [r"Stand: Zuletzt geändert durch Art\. 15 G v\. 21\.12\.2026 I Nr\. 393"]),
+    ("energiestg/BJNR153410006.html", [r"Stand: Zuletzt geändert durch Art\. 11 G v\. 25\.9\.2026 I Nr\. 275"]),
+    ("kav/BJNR000120992.html", [r"Stand: Zuletzt geändert durch Art\. 8 G v\. 18\.12\.2025 I Nr\. 347"]),
+    ("behg/BJNR272800019.html", [r"Stand: Zuletzt geändert durch Art\. 1 G v\. 30\.11\.2026 I Nr\. 359"]),
+    ("behv/BJNR302600020.html", [r"Stand: Zuletzt geändert durch Art\. 2 G v\. 30\.11\.2026 I Nr\. 359"]),
+    ("co2kostaufg/BJNR215400022.html", [r"Stand: Geändert durch Art\. 5 G v\. 23\.7\.2026 I Nr\. 226"]),
+    ("ebev_2022/BJNR301600020.html", [r"Stand: Geändert durch Art\. 2 V v\. 20\.2\.2023 I Nr\. 47"]),
+    ("ebev_2030/BJNR286800022.html", [r"Ausfertigungsdatum: 21\.12\.2022", "!Stand: "]),  # never amended
+]]
+
 # Publications the crate waits for. After the day, the full run fails until the entry is replaced by a check.
 DUE = [
-    (datetime.date(2026, 12, 31), "the Haushaltsbegleitgesetz 2027 in the Federal Law Gazette: cite it in "
-     "electricity_tax(2027), drop the reservation, read § 16 StromStG on gesetze-im-internet",
-     "https://www.recht.bund.de/de/bundesgesetzblatt/bgbl-1/bgbl-1_node.html"),
     (datetime.date(2027, 10, 26), "the levies for 2028", TSO),
     (datetime.date(2027, 12, 1), "the taxes for 2028: read StromStG, EnergieStG and BEHG again", LAW),
     (datetime.date(2027, 12, 18), "the CO₂ price for sharing costs in 2028, and the auction result of 2027",
      "https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/verkauf-versteigerung_node.html"),
+    (datetime.date(2028, 3, 31), "the CO₂ price for network heat billed in 2028 (often out in December)",
+     "https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/Kohlendioxidkostenaufteilungsgesetz/"
+     "kohlendioxidkostenaufteilungsgesetz_node.html"),
 ]
 
 
@@ -133,10 +148,13 @@ def overdue(today, due=None):
 
 
 def read(address, attempts=3):
-    """The page as plain text. Some servers drop a connection now and then: try again before giving up."""
+    """The page as plain text. Some servers drop a connection now and then: try again before giving up. An HTTP
+    error is an answer: the page is gone or refused, and asking again would not help."""
     for attempt in range(attempts):
         try:
             return read_once(address)
+        except urllib.error.HTTPError:
+            raise
         except OSError:
             if attempt == attempts - 1:
                 raise
@@ -146,7 +164,7 @@ def read(address, attempts=3):
 def read_once(address):
     request = urllib.request.Request(address, headers={
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64)", "Accept": "text/html", "Accept-Language": "de"})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=30) as response:
         final = urllib.parse.urlsplit(response.url)
         if final.scheme != "https" or final.netloc != urllib.parse.urlsplit(address).netloc:
             raise OSError(f"redirected to {response.url}")
@@ -171,23 +189,53 @@ def missing(page, patterns):
     return [p for p in patterns if (re.search(p[1:], page) is not None) == p.startswith("!")]
 
 
-def compare(checks, fetch, pause=0.5):
+def host(address):
+    return urllib.parse.urlsplit(address).netloc
+
+
+def read_host(checks, fetch, pause):
+    """The pages of one host, in order: [(address, text or OSError)]. Empty if the first page gets no answer."""
+    pages = []
+    for address, _ in checks:
+        try:
+            pages.append((address, fetch(address)))
+        except OSError as error:
+            if not pages and not isinstance(error, urllib.error.HTTPError):
+                return []
+            pages.append((address, error))
+        time.sleep(pause)
+    return pages
+
+
+def compare(checks, fetch, pause=0.5, silent_hosts_warn=False):
+    """The number of failures. Hosts are read side by side, the pages of one host one after the other."""
+    hosts = {}
+    for check in checks:
+        hosts.setdefault(host(check[0]), []).append(check)
+    with concurrent.futures.ThreadPoolExecutor(len(hosts)) as pool:
+        read = dict(zip(hosts, pool.map(lambda group: read_host(group, fetch, pause), hosts.values())))
+    pages = {address: page for group in read.values() for address, page in group}
     changed, unread = 0, 0
     for address, patterns in checks:
-        try:
-            page = fetch(address)
-        except OSError as error:
+        page = pages.get(address)
+        if page is None:
+            continue
+        if isinstance(page, OSError):
             unread += 1
-            print(f"could not read  {address}: {error}")
+            print(f"could not read  {address}: {page}")
             continue
         wrong = missing(page, patterns)
         changed += bool(wrong)
         print(("CHANGED         " if wrong else "as held         ") + address)
         for pattern in wrong:
             print(f"                {'found' if pattern.startswith('!') else 'not found'}: {pattern.lstrip('!')}")
-        time.sleep(pause)
-    print(f"{len(checks)} pages: {changed} changed, {unread} not read")
-    return changed + unread
+    silent = [name for name, group in read.items() if not group]
+    skipped = sum(len(hosts[name]) for name in silent)
+    for name in silent:
+        # The prefix makes it a warning on the run's page at GitHub.
+        print(f"{'::warning::' if silent_hosts_warn else 'NO ANSWER       '}{name}: {len(hosts[name])} pages not read")
+    print(f"{len(checks)} pages: {changed} changed, {unread + skipped} not read")
+    return changed + unread + (0 if silent_hosts_warn else skipped)
 
 
 def main(argv, fetch=read, today=None, rates=None, pause=0.5):
@@ -200,7 +248,7 @@ def main(argv, fetch=read, today=None, rates=None, pause=0.5):
         failures += 1
         print(f"NOT HTTPS       {address}")
     if "--offline" not in argv:
-        failures += compare(CHECKS, fetch, pause)
+        failures += compare(CHECKS, fetch, pause, "--silent-hosts-warn" in argv)
         for day, what, where in overdue(today or datetime.date.today()):
             failures += 1
             print(f"DUE since {day}: {what}\n                {where}")

@@ -1,8 +1,8 @@
 //! The website's figures are the library's.
 
 use abgaben::{
-    ConcessionFee, ConsumerGroup, Decimal, ElectricityUse, Municipality, concession_fee_cap, electricity_tax,
-    levies,
+    ConcessionFee, ConsumerGroup, Decimal, ElectricityUse, Municipality, carbon_price_for_network_heat,
+    concession_fee_cap, electricity_tax, levies,
 };
 
 const LANDING: &str = include_str!("../site/content/_index.md");
@@ -29,10 +29,30 @@ fn the_hero_shows_a_households_kilowatt_hour_as_the_library_computes_it() {
     }
     let sum: Decimal = rates.iter().map(|rate| rate.value).sum();
     assert_eq!(values("sum"), [sum.to_string()]);
-    // A figure under reservation is marked as one, and only such a figure.
-    let reserved: Vec<_> =
-        rates.iter().filter(|rate| rate.reservation.is_some()).map(|rate| rate.name).collect();
-    assert_eq!(values("reserved"), reserved);
+    assert!(rates.iter().all(|rate| rate.reservation.is_none()), "say so on the landing page");
+}
+
+#[test]
+fn no_page_calls_a_final_figure_pending() {
+    for (name, page) in [
+        ("README.md", include_str!("../README.md")),
+        ("RATES.md", include_str!("../RATES.md")),
+        ("llms.txt", include_str!("../site/static/llms.txt")),
+        ("_index.md", LANDING),
+        ("electricity.md", include_str!("../site/content/docs/electricity.md")),
+        ("answers-and-errors.md", include_str!("../site/content/docs/answers-and-errors.md")),
+    ] {
+        assert!(!page.contains("not yet promulgated") && !page.contains("688/26"), "{name}");
+    }
+}
+
+#[test]
+fn the_carbon_page_shows_the_prices_for_network_heat() {
+    let prices = [2023, 2024, 2025, 2026, 2027]
+        .map(|year| carbon_price_for_network_heat(year).unwrap().value.to_string());
+    let page = include_str!("../site/content/docs/co2.md");
+    assert!(page.contains(&format!("| EUR/t | {} |", prices.join(" | "))));
+    assert!(LANDING.contains(&format!("{} EUR per tonne on bills issued in 2027", prices[4])));
 }
 
 #[test]

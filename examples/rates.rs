@@ -2,8 +2,8 @@
 
 use abgaben::{
     CarbonPrice, ConcessionFee, ConsumerGroup, ElectricityUse, Fuel, Municipality, Rate, Unit, carbon_price,
-    carbon_price_for_cost_sharing, chp_levy, concession_fee_cap, electricity_tax, emission_factor,
-    energy_tax, grid_use_surcharge, offshore_levy,
+    carbon_price_for_cost_sharing, carbon_price_for_network_heat, chp_levy, concession_fee_cap,
+    electricity_tax, emission_factor, energy_tax, grid_use_surcharge, offshore_levy,
 };
 
 const FIRST: i32 = 2021;
@@ -25,10 +25,10 @@ fn table(title: &str, rows: Vec<(&str, Figure)>) {
     // One note per reservation, naming every figure it covers.
     let mut notes: Vec<(&str, Vec<String>)> = Vec::new();
     for (detail, figure) in rows {
-        // Name and law of the newest settled figure: a figure under reservation may follow another provision.
-        let years = || (FIRST..=LAST).rev().filter_map(&figure);
-        let mut settled = years().filter(|rate| rate.reservation.is_none());
-        let latest = settled.next().or_else(|| years().next()).expect("every row holds a figure");
+        let mut laws: Vec<&str> = (FIRST..=LAST).filter_map(&figure).map(|rate| rate.law).collect();
+        laws.dedup();
+        // The name of the newest year: names change.
+        let latest = (FIRST..=LAST).rev().find_map(&figure).expect("every row holds a figure");
         let name = if detail.is_empty() { latest.name.into() } else { format!("{}, {detail}", latest.name) };
         print!("| {name} | {} |", latest.unit);
         for year in FIRST..=LAST {
@@ -43,7 +43,7 @@ fn table(title: &str, rows: Vec<(&str, Figure)>) {
                 }
             }
         }
-        println!(" {} |", latest.law);
+        println!(" {} |", laws.join("; "));
     }
     for (why, figures) in notes {
         println!("\n\\* {}: {why}.", figures.join("; "));
@@ -87,7 +87,7 @@ fn main() {
         "Taxes",
         vec![
             ("", electricity(ElectricityUse::Ordinary)),
-            ("", electricity(ElectricityUse::RailOrTrolleybus)),
+            ("rail and trolleybuses", electricity(ElectricityUse::RailOrTrolleybus)),
             ("", electricity(ElectricityUse::ShorePower)),
             ("", tax(Fuel::NaturalGas)),
             ("", tax(Fuel::HeatingOil)),
@@ -108,8 +108,10 @@ fn main() {
             ("", stage(|p| if let CarbonPrice::Auction { sale, .. } = p { Some(sale) } else { None })),
             ("", stage(|p| if let CarbonPrice::Auction { later, .. } = p { Some(later) } else { None })),
             ("", Box::new(|y| carbon_price_for_cost_sharing(y).ok())),
+            ("", Box::new(|y| carbon_price_for_network_heat(y).ok())),
         ],
     );
+    println!("\nThe price for heat from EU ETS 1 plants goes by the year of the bill, not of delivery.");
 
     let factor = |fuel| -> Figure { Box::new(move |y| emission_factor(y, fuel).ok()) };
     table(

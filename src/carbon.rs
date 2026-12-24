@@ -1,4 +1,4 @@
-use crate::{Decimal, Error, Fuel, Rate, Source, Unit, within};
+use crate::{Decimal, Error, Fuel, Rate, Source, Unit, centi, within};
 
 /// What an emission certificate costs in a year of the national emissions trading system (nEHS).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,13 +108,23 @@ pub fn carbon_price(year: i32) -> Result<CarbonPrice, Error> {
     })
 }
 
-/// The CO₂ price for sharing heating costs between landlord and tenant (§ 4 CO2KostAufG).
+/// The authority's page with both prices for sharing costs.
+const COST_SHARING: Source = Source {
+    title: "Deutsche Emissionshandelsstelle (DEHSt) im Umweltbundesamt, maßgebliche Preise nach dem \
+            CO2KostAufG, published 2026-12-11",
+    url: "https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/Kohlendioxidkostenaufteilungsgesetz/\
+          kohlendioxidkostenaufteilungsgesetz_node.html",
+    read: "2026-12-24",
+};
+
+/// The CO₂ price for sharing heating costs between landlord and tenant (§ 4 CO2KostAufG), by the year the fuel or
+/// heat is **delivered**.
 ///
 /// This is **not** what a supplier paid. Up to 2025 it is the fixed price, for 2026 the middle of the corridor,
 /// and from 2027 the average of the auctions from July to November of the year before.
 ///
-/// For 2027 that average is 65 EUR, as the Deutsche Emissionshandelsstelle in the Umweltbundesamt published on
-/// 2026-12-11.
+/// Heat from a network has another price for the part that comes from plants in the European emissions trading
+/// system: [`carbon_price_for_network_heat`].
 ///
 /// ```
 /// use abgaben::carbon_price_for_cost_sharing;
@@ -129,13 +139,6 @@ pub fn carbon_price(year: i32) -> Result<CarbonPrice, Error> {
 /// [`Error::NoData`] outside 2021–2027.
 #[doc(alias = "CO2KostAufG")]
 pub fn carbon_price_for_cost_sharing(year: i32) -> Result<Rate, Error> {
-    const PUBLISHED: Source = Source {
-        title: "Deutsche Emissionshandelsstelle (DEHSt) im Umweltbundesamt, maßgebliche Preise nach dem \
-                CO2KostAufG, published 2026-12-11",
-        url: "https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/Kohlendioxidkostenaufteilungsgesetz/\
-              kohlendioxidkostenaufteilungsgesetz_node.html",
-        read: "2026-12-20",
-    };
     const ACT: Source = Source {
         title: "CO2KostAufG, last amended 2026-07-23",
         url: "https://www.gesetze-im-internet.de/co2kostaufg/__4.html",
@@ -152,7 +155,53 @@ pub fn carbon_price_for_cost_sharing(year: i32) -> Result<Rate, Error> {
     Ok(match (fixed(year), year) {
         (Some(price), _) => euro(name, price, "§ 4 Abs. 1 Nr. 1 CO2KostAufG", ACT),
         (None, 2026) => euro(name, 60, "§ 4 Abs. 1 Nr. 2 CO2KostAufG", ACT),
-        _ => euro(name, 65, "§ 4 Abs. 1 Nr. 3 CO2KostAufG", PUBLISHED),
+        _ => euro(name, 65, "§ 4 Abs. 1 Nr. 3 CO2KostAufG", COST_SHARING),
+    })
+}
+
+/// The CO₂ price for sharing the cost of heat from a network, for the part of the heat that comes from plants in the
+/// European emissions trading system (EU ETS 1), by the year the **bill is issued**.
+///
+/// It is the average of the German auctions in the calendar year before the bill (§ 3 Abs. 4 Nr. 4 b CO2KostAufG),
+/// whatever year the heat was delivered in. The rest of the heat takes [`carbon_price_for_cost_sharing`]. The
+/// supplier's bill states the emissions; a network has no standard factor.
+///
+/// ```
+/// use abgaben::{carbon_price_for_cost_sharing, carbon_price_for_network_heat};
+/// // Heat delivered in 2026, billed in 2027:
+/// assert_eq!(carbon_price_for_network_heat(2027)?.to_string(), "80.63 EUR/t");
+/// assert_eq!(carbon_price_for_cost_sharing(2026)?.to_string(), "60 EUR/t");
+/// # Ok::<(), abgaben::Error>(())
+/// ```
+///
+/// # Errors
+///
+/// [`Error::NoData`] outside 2023–2027.
+#[doc(alias = "Fernwärme")]
+#[doc(alias = "Wärmenetz")]
+#[doc(alias = "CO2KostAufG")]
+pub fn carbon_price_for_network_heat(billing_year: i32) -> Result<Rate, Error> {
+    within(
+        "CO₂ price for network heat",
+        billing_year,
+        2023,
+        2027,
+        "the Umweltbundesamt publishes the average of a year's auctions by 31 March of the next",
+    )?;
+    let hundredths = match billing_year {
+        2023 => 80_40,
+        2024 => 83_68,
+        2025 => 65_01,
+        2026 => 73_86,
+        _ => 80_63,
+    };
+    Ok(Rate {
+        name: "Maßgeblicher Zertifikatepreis, Wärme aus EU-ETS-1-Anlagen (CO2KostAufG)",
+        value: centi(hundredths),
+        unit: Unit::EuroPerTonne,
+        law: "§ 3 Abs. 4 Nr. 4 b CO2KostAufG",
+        source: COST_SHARING,
+        reservation: None,
     })
 }
 

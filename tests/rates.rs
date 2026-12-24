@@ -56,6 +56,7 @@ fn all_figures() -> Vec<(i32, Rate)> {
             add(carbon_cost(year, fuel, dec!(65)));
         }
         add(carbon_price_for_cost_sharing(year));
+        add(carbon_price_for_network_heat(year));
         match carbon_price(year).unwrap() {
             CarbonPrice::Fixed(rate) => add(Ok(rate)),
             CarbonPrice::Auction { min, max, result, sale, later, .. } => {
@@ -88,18 +89,16 @@ fn every_figure_explains_itself() {
 }
 
 #[test]
-fn only_the_law_not_yet_promulgated_carries_a_reservation() {
+fn no_figure_carries_a_reservation() {
     let open: Vec<_> = all_figures().into_iter().filter(|(_, rate)| rate.reservation.is_some()).collect();
-    let passed = [ElectricityUse::Ordinary, ElectricityUse::RailOrTrolleybus]
-        .map(|usage| (2027, electricity_tax(2027, usage).unwrap()));
-    assert_eq!(open, passed);
-    for (_, rate) in open {
-        assert_eq!(rate.source.url, "https://www.bundesrat.de/drs.html?id=688-26");
-        let reservation = rate.reservation.unwrap();
-        assert!(
-            reservation.contains("688/26") && reservation.contains("not yet promulgated"),
-            "{reservation}"
-        );
+    assert_eq!(open, []);
+}
+
+#[test]
+fn the_levy_years_are_the_years_with_an_answer() {
+    assert_eq!(LEVY_YEARS, 2023..=2027);
+    for year in 2020..=2030 {
+        assert_eq!(levies(year, ConsumerGroup::A).is_ok(), LEVY_YEARS.contains(&year), "{year}");
     }
 }
 
@@ -130,7 +129,7 @@ fn electricity_tax_as_in_the_law() {
         assert_eq!(per_mwh(year, RailOrTrolleybus), dec!(11.42), "{year}"); // § 9 Abs. 2
         assert_eq!(per_mwh(year, ShorePower), dec!(0.50), "{year}"); // § 9 Abs. 3
     }
-    // § 16 StromStG as passed (BR-Drs. 688/26): Abs. 2 "1 Euro für eine Megawattstunde"; Abs. 3: the rate of
+    // § 16 StromStG (BGBl. 2026 I Nr. 393): Abs. 2 "1,00 Euro für eine Megawattstunde"; Abs. 3: the rate of
     // § 9 Abs. 2 does not apply, permits allow only electricity taxed under § 3. § 9 Abs. 3 is not touched.
     assert_eq!(per_mwh(2027, Ordinary), dec!(1));
     assert_eq!(per_mwh(2027, RailOrTrolleybus), dec!(1));
@@ -140,6 +139,14 @@ fn electricity_tax_as_in_the_law() {
     assert_eq!(format!("{ordinary:#}"), "Stromsteuer: 0.1 ct/kWh (§ 16 Abs. 2 StromStG)");
     let rail = electricity_tax(2027, RailOrTrolleybus).unwrap();
     assert_eq!(format!("{rail:#}"), "Stromsteuer: 0.1 ct/kWh (§ 16 Abs. 3 StromStG)");
+    for rate in [ordinary, rail] {
+        assert!(rate.source.title.contains("BGBl. 2026 I Nr. 393"), "{}", rate.source.title);
+        assert!(
+            rate.source.url.starts_with("https://www.recht.bund.de/bgbl/1/2026/393/"),
+            "{}",
+            rate.source.url
+        );
+    }
     assert_eq!(electricity_tax(2026, Ordinary).unwrap().law, "§ 3 StromStG");
     assert_eq!(electricity_tax(2027, ShorePower).unwrap().law, "§ 9 Abs. 3 StromStG");
     assert_eq!(
@@ -211,6 +218,32 @@ fn carbon_prices_as_in_the_law() {
 }
 
 #[test]
+fn network_heat_goes_by_the_year_of_the_bill() {
+    // DEHSt im Umweltbundesamt: "für Rechnungsstellungen im Kalenderjahr …", the average of the year before.
+    let published = [
+        (2023, dec!(80.40)),
+        (2024, dec!(83.68)),
+        (2025, dec!(65.01)),
+        (2026, dec!(73.86)),
+        (2027, dec!(80.63)),
+    ];
+    for (billing_year, price) in published {
+        let heat = carbon_price_for_network_heat(billing_year).unwrap();
+        assert_eq!((heat.value, heat.unit), (price, Unit::EuroPerTonne), "{billing_year}");
+        assert_eq!(heat.law, "§ 3 Abs. 4 Nr. 4 b CO2KostAufG");
+        // Nobody mistakes it for the price by the year of delivery.
+        let delivery = carbon_price_for_cost_sharing(billing_year).unwrap();
+        assert!(heat.name != delivery.name && heat.law != delivery.law && heat.value != delivery.value);
+    }
+    assert!(carbon_price_for_network_heat(2022).is_err());
+    assert_eq!(
+        carbon_price_for_network_heat(2028).unwrap_err().to_string(),
+        "no CO₂ price for network heat for 2028: this version holds 2023 to 2027; \
+         the Umweltbundesamt publishes the average of a year's auctions by 31 March of the next"
+    );
+}
+
+#[test]
 fn emissions_follow_the_ordinances() {
     for year in 2021..=2027 {
         // The ordinances' table: conversion × calorific value × emission value.
@@ -268,6 +301,7 @@ fn a_missing_year_is_an_error_that_names_the_years_held() {
         assert!(grid_use_surcharge(year, ConsumerGroup::Storage).is_err());
         assert!(carbon_price(year).is_err());
         assert!(carbon_price_for_cost_sharing(year).is_err());
+        assert!(carbon_price_for_network_heat(year).is_err());
         for fuel in [Fuel::NaturalGas, Fuel::HeatingOil, Fuel::LiquidGas] {
             assert!(energy_tax(year, fuel).is_err());
             assert!(emission_factor(year, fuel).is_err());

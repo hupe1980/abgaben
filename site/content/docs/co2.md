@@ -1,11 +1,11 @@
 +++
 title = "CO₂ price"
-description = "The BEHG CO₂ price 2021–2027: fixed price, the 55–65 EUR corridor, auction result, § 14 and § 15 BEHV prices, and the CO2KostAufG price for landlord and tenant."
+description = "BEHG CO₂ price 2021–2027: fixed price, the 55–65 EUR corridor, auction result, and the CO2KostAufG prices for landlord, tenant and district heating."
 weight = 50
-updated = 2026-12-20
+updated = 2026-12-24
 
 [extra]
-search_title = "BEHG CO₂ price 2026 and 2027: corridor, auction, sale, CO2KostAufG"
+search_title = "CO₂ price 2027: BEHG, CO2KostAufG, district heating"
 +++
 
 Since 2021 whoever puts heating and motor fuels on the German market must hold an emission certificate for each
@@ -37,7 +37,7 @@ supplier's customers owe: that depends on what the supplier bought when.
 
 All eleven auctions of 2026, from July to September, ended at the highest price of the corridor, 65 EUR, as the
 [Deutsche Emissionshandelsstelle](https://www.dehst.de/DE/Themen/nEHS/Verkauf-Versteigerung/verkauf-versteigerung_node.html)
-reports. The corridor for 2027 and the sale prices were set by the amendment of 30 November 2026.
+reports.
 
 ```rust
 use abgaben::{CarbonPrice, carbon_price};
@@ -55,29 +55,47 @@ Match with `..`: the variant is `#[non_exhaustive]`, so a later stage can be add
 
 The Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG) splits the CO₂ cost of heating a rented home between
 landlord and tenant, by the building's emissions per square metre. The share is left to you; the price it is
-computed with is in § 4 CO2KostAufG, and it is not what a supplier paid:
+computed with is in § 4 CO2KostAufG. It is not what a supplier paid, and it goes by the year of delivery:
 
 | Years | Price | Law |
 |---|---|---|
 | 2021 to 2025 | the fixed price | § 4 Abs. 1 Nr. 1 |
 | 2026 | 60 EUR/t, the middle of the corridor | § 4 Abs. 1 Nr. 2 |
-| from 2027 | the average of the auctions from 1 July to 30 November of the year before, published by the Umweltbundesamt ten working days before the year begins | § 4 Abs. 1 Nr. 3 |
+| 2027 | 65 EUR/t | § 4 Abs. 1 Nr. 3 |
 
-Every auction of 2026 ended at 65 EUR, and the Deutsche Emissionshandelsstelle in the Umweltbundesamt published
-65 EUR for 2027 on 11 December 2026. abgaben cites that page.
+From 2027 it is the average of the auctions from 1 July to 30 November of the year before, which the
+Umweltbundesamt publishes ten working days before the year begins.
 
 ```rust
 use abgaben::carbon_price_for_cost_sharing;
 
 let price = carbon_price_for_cost_sharing(2027).unwrap();
 assert_eq!(price.to_string(), "65 EUR/t");
-assert_eq!(price.reservation, None);
 assert!(price.source.url.starts_with("https://www.dehst.de/"));
 ```
 
-Heat from a network fed at least partly by plants in the European emissions trading system uses another price
-for that part (80.63 EUR for bills in 2027, § 3 Abs. 4 Nr. 4 b CO2KostAufG). abgaben does not hold it: it covers
-fuels, not heat deliveries.
+## District heating {#network-heat}
+
+Heat from a network takes another price for the part that comes from plants in the European emissions trading system
+(EU ETS 1): the average of the German auctions in the calendar year before the bill (§ 3 Abs. 4 Nr. 4 b CO2KostAufG).
+
+| Bill issued in | 2023 | 2024 | 2025 | 2026 | 2027 |
+|---|--:|--:|--:|--:|--:|
+| EUR/t | 80.40 | 83.68 | 65.01 | 73.86 | 80.63 |
+
+It goes by **the year of the bill**, whatever year the heat was delivered in. The rest of the heat takes the
+[price above](#landlord-and-tenant), by the year of delivery.
+
+```rust
+use abgaben::{carbon_price_for_cost_sharing, carbon_price_for_network_heat};
+
+// Heat delivered in 2026, billed in 2027:
+let from_ets_plants = carbon_price_for_network_heat(2027).unwrap();
+let the_rest = carbon_price_for_cost_sharing(2026).unwrap();
+assert_eq!([from_ets_plants, the_rest].map(|price| price.to_string()), ["80.63 EUR/t", "60 EUR/t"]);
+```
+
+The emissions and the share of such plants are on the heat supplier's bill; a network has no standard factor.
 
 ## From a tonne to a bill {#per-unit}
 

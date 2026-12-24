@@ -2,7 +2,7 @@
 title = "Getting started"
 description = "Install abgaben and read the electricity tax, the levies, a household's kilowatt-hour and the CO₂ cost of heating, each with its law and source."
 weight = 10
-updated = 2026-12-20
+updated = 2026-12-24
 
 [extra]
 search_title = "Getting started: German energy levies and taxes in Rust"

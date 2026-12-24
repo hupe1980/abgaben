@@ -4,7 +4,9 @@ import datetime
 import io
 import importlib.util
 import pathlib
+import re
 import unittest
+import urllib.error
 
 HERE = pathlib.Path(__file__).parent
 spec = importlib.util.spec_from_file_location("check_sources", HERE / "check_sources.py")
@@ -20,6 +22,8 @@ class Check(unittest.TestCase):
         def fetch(address):
             if address not in pages:
                 raise OSError("timed out")
+            if isinstance(pages[address], Exception):
+                raise pages[address]
             return pages[address]
         original = check.CHECKS
         check.CHECKS = CHECKS
@@ -42,7 +46,50 @@ class Check(unittest.TestCase):
         pages = self.pages()
         del pages["https://b.example/tax"]
         self.assertEqual(self.run_main(pages), 1)
+        self.assertIn("NO ANSWER       b.example: 1 pages not read", self.output.getvalue())
+
+    def test_on_a_schedule_a_silent_host_is_a_warning_and_a_change_still_fails(self):
+        pages = self.pages()
+        del pages["https://b.example/tax"]
+        self.assertEqual(self.run_main(pages, argv=["--silent-hosts-warn"]), 0)
+        self.assertIn("::warning::b.example: 1 pages not read", self.output.getvalue())
+        pages["https://a.example/kwkg"] = "in Höhe von 0,500 ct/kWh"
+        self.assertEqual(self.run_main(pages, argv=["--silent-hosts-warn"]), 1)
+
+    def test_a_page_a_host_refuses_always_fails(self):
+        gone = urllib.error.HTTPError("https://b.example/tax", 404, "Not Found", None, None)
+        self.addCleanup(gone.close)
+        self.assertEqual(self.run_main(self.pages(**{"https://b.example/tax": gone}), argv=["--silent-hosts-warn"]), 1)
         self.assertIn("could not read  https://b.example/tax", self.output.getvalue())
+
+    def test_a_silent_host_is_given_up_after_one_page(self):
+        asked = []
+
+        def fetch(address):
+            asked.append(address)
+            raise OSError("timed out")
+        group = [("https://a.example/1", []), ("https://a.example/2", [])]
+        self.assertEqual(check.read_host(group, fetch, 0), [])
+        self.assertEqual(asked, ["https://a.example/1"])
+
+    def test_an_amendment_fails_though_the_paragraph_reads_as_before(self):
+        stand = next(patterns for address, patterns in check.CHECKS if "/stromstg/BJNR" in address)
+        self.assertEqual(check.missing("Stand: Zuletzt geändert durch Art. 15 G v. 21.12.2026 I Nr. 393", stand), [])
+        self.assertEqual(check.missing("Stand: Zuletzt geändert durch Art. 1 G v. 1.3.2027 I Nr. 50", stand), stand)
+        never = next(patterns for address, patterns in check.CHECKS if "/ebev_2030/BJNR" in address)
+        self.assertEqual(check.missing("Ausfertigungsdatum: 21.12.2022 Stand: Geändert", never), ["!Stand: "])
+
+    def test_every_law_on_the_page_has_its_amendment_watched(self):
+        def laws(addresses):
+            return {address.split("/")[3] for address in addresses if address.startswith(check.LAW)}
+        held = laws(check.rates_urls((HERE.parent / "RATES.md").read_text()))
+        self.assertEqual(held | {"co2kostaufg"}, laws(address for address, _ in check.CHECKS if "/BJNR" in address))
+        self.assertEqual(len(held), 8)
+
+    def test_the_website_states_the_number_of_pages(self):
+        site = (HERE.parent / "site/content/_index.md").read_text()
+        stated = re.search(r'value = "(\d+)"\nlabel = "official pages', site)
+        self.assertEqual(int(stated[1]), len(check.CHECKS))
 
     def test_a_changed_figure_fails(self):
         self.assertEqual(self.run_main(self.pages(**{"https://a.example/kwkg": "in Höhe von 0,500 ct/kWh"})), 1)
@@ -69,11 +116,8 @@ class Check(unittest.TestCase):
         self.assertEqual(self.run_main(self.pages(), today=due + datetime.timedelta(days=1)), 1)
 
     def test_a_pdf_is_searched_as_its_bytes(self):
-        pdf = b"%PDF-1.7\n<</Contents(Drucksache 688/26\r)/RC(<?xml version=\"1.0\" ?><p>x</p>)>>\n\xe4"
-        text = check.as_text(pdf)
-        self.assertEqual(check.missing(text, [r"^%PDF", r"Drucksache 688/26"]), [])
-        self.assertEqual(check.missing(check.as_text(b"%PDF-1.7 Drucksache 687/26"), [r"Drucksache 688/26"]),
-                         [r"Drucksache 688/26"])
+        self.assertEqual(check.missing(check.as_text(b"%PDF-1.7\n<</RC(<p>x</p>)>>\n\xe4"), ["^%PDF", "<p>x</p>"]), [])
+        self.assertEqual(check.missing(check.as_text(b"<html>moved</html>"), ["^%PDF"]), ["^%PDF"])
 
     def test_html_is_read_as_text(self):
         self.assertEqual(check.as_text("<p>65&nbsp;Euro</p><script>x</script>".encode()), " 65 Euro ")  # a no-break space is a space

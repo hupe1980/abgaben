@@ -8,8 +8,6 @@ template = "index.html"
 year = 2027
 town = "a town of 80,000"
 sum = "5.311"
-reserved = "Stromsteuer"
-note = "Passed, not yet promulgated."
 
 [[extra.kwh.parts]]
 name = "Stromsteuer"
@@ -41,8 +39,8 @@ value = "7"
 label = "years, 2021 to 2027"
 
 [[extra.stats]]
-value = "30"
-label = "official pages read again every week"
+value = "38"
+label = "official pages watched for changes"
 
 [[extra.stats]]
 value = "0"
@@ -54,7 +52,7 @@ label = "dependency, no_std, no allocation"
 
 [[extra.faq]]
 q = "What is the Stromsteuer in 2027?"
-a = "0.1 ct/kWh (1 EUR per MWh, the EU minimum), net, for 2027 only (§ 16 StromStG, Haushaltsbegleitgesetz 2027). It applies to households and businesses alike; rail and trolley buses pay the same, shore power stays at 0.05 ct/kWh. In 2026 it is 2.05 ct/kWh (§ 3 StromStG). abgaben: electricity_tax(2027, ElectricityUse::Ordinary), with a reservation until the law is promulgated."
+a = "0.1 ct/kWh (1 EUR per MWh, the EU minimum), net, for households and businesses alike, and for 2027 only (§ 16 StromStG, BGBl. 2026 I Nr. 393). Rail and trolley buses pay the same; shore power stays at 0.05 ct/kWh. In 2026 the rate is 2.05 ct/kWh (§ 3 StromStG). abgaben: electricity_tax(2027, ElectricityUse::Ordinary)."
 
 [[extra.faq]]
 q = "How is a bill spanning 2026 and 2027 taxed?"
@@ -62,7 +60,7 @@ a = "Each part at its year's rate: 2.05 ct/kWh for 2026, 0.1 ct/kWh for 2027. Th
 
 [[extra.faq]]
 q = "How high are the levies on electricity in 2027?"
-a = "For a household (consumer group A′): KWKG-Umlage 0.451 ct/kWh, Offshore-Netzumlage 1.143 ct/kWh and Aufschlag für besondere Netznutzung 2.027 ct/kWh (until 2024 the § 19 StromNEV-Umlage), 3.621 ct/kWh together, net. The transmission system operators published them on netztransparenz.de. abgaben returns all three with levies(2027, ConsumerGroup::A)."
+a = "For a household (consumer group A′): KWKG-Umlage 0.451 ct/kWh, Offshore-Netzumlage 1.143 ct/kWh and Aufschlag für besondere Netznutzung 2.027 ct/kWh (until 2024 the § 19 StromNEV-Umlage), 3.621 ct/kWh together, net. abgaben returns all three with levies(2027, ConsumerGroup::A)."
 
 [[extra.faq]]
 q = "What does a tonne of CO₂ cost under the BEHG in 2026 and 2027?"
@@ -70,7 +68,11 @@ a = "Certificates are auctioned within a corridor of 55 to 65 EUR per tonne (§ 
 
 [[extra.faq]]
 q = "Which CO₂ price do landlord and tenant share by?"
-a = "The price in § 4 CO2KostAufG: the fixed price up to 2025, 60 EUR for 2026 (the middle of the corridor), and from 2027 the average of the auctions from July to November of the year before, which the Umweltbundesamt publishes: 65 EUR for 2027. abgaben: carbon_price_for_cost_sharing(year)."
+a = "The price in § 4 CO2KostAufG: the fixed price up to 2025, 60 EUR for 2026 (the middle of the corridor), and from 2027 the average of the auctions from July to November of the year before, which the Umweltbundesamt publishes: 65 EUR for 2027. It goes by the year of delivery. abgaben: carbon_price_for_cost_sharing(year)."
+
+[[extra.faq]]
+q = "Which CO₂ price applies to district heating in 2027?"
+a = "For heat from plants in the European emissions trading system (EU ETS 1): 80.63 EUR per tonne on bills issued in 2027, the average of the German auctions of 2026 (§ 3 Abs. 4 Nr. 4 b CO2KostAufG). It goes by the year of the bill, not of delivery. The rest of the network's heat takes the price of § 4 CO2KostAufG: 65 EUR for 2027. abgaben: carbon_price_for_network_heat(billing_year)."
 
 [[extra.faq]]
 q = "How much CO₂ is in a kilowatt-hour of natural gas?"
@@ -78,7 +80,7 @@ a = "0.18139464 kg per billed kilowatt-hour from 2023 (EBeV 2030: 3.2508 GJ per 
 
 [[extra.faq]]
 q = "When are next year's levies published?"
-a = "The transmission system operators publish the KWKG-Umlage, the Offshore-Netzumlage and the Aufschlag für besondere Netznutzung by 25 October of the year before (§ 12 EnFG). Until then abgaben returns an error that says so, never last year's figure."
+a = "The transmission system operators publish the KWKG-Umlage, the Offshore-Netzumlage and the Aufschlag für besondere Netznutzung by 25 October of the year before (§ 11 EnFG). Until then abgaben returns an error that says so, never last year's figure."
 
 [[extra.faq]]
 q = "Does abgaben include value added tax, exemptions or grid fees?"

@@ -2,7 +2,7 @@
 title = "Heating: energy tax and CO₂"
 description = "Energiesteuer and CO₂ per billed kWh of natural gas, litre of heating oil and kg of liquid gas (EBeV), the Brennwert trap, and the CO₂ cost at any price."
 weight = 40
-updated = 2026-12-24
+updated = 2026-12-25
 
 [extra]
 search_title = "Energiesteuer and CO₂ per kWh of gas and litre of oil"
@@ -76,8 +76,6 @@ let liquid = carbon_cost(2027, Fuel::LiquidGas, dec!(65)).unwrap();
 assert_eq!(liquid.to_string(), "19.5845 ct/kg");
 ```
 
-Which price to use is your decision, and the [CO₂ price](@/docs/co2.md) page explains the choices: what a
-supplier paid, or the price landlords and tenants share by. The result is exact. A negative price, or one with
-so many decimal places that the exact product does not fit a decimal, is `Error::InvalidPrice`.
-
-The value added tax is charged on the CO₂ cost as on the rest of the bill, and is not included.
+Which price to use is your decision: what a supplier paid, or the price landlords and tenants share by
+([CO₂ price](@/docs/co2.md)). The result is exact and net of value added tax. A negative price, or one with so many
+decimal places that the product does not fit a decimal, is `Error::InvalidPrice`.

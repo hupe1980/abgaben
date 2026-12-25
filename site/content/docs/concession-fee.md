@@ -5,7 +5,7 @@ weight = 60
 updated = 2026-12-11
 
 [extra]
-search_title = "Konzessionsabgabe ceilings for electricity and gas (§ 2 KAV)"
+search_title = "Konzessionsabgabe: ceilings by town size (§ 2 KAV)"
 +++
 
 The grid operator pays the municipality for the right to run its lines under public roads, and passes the fee

@@ -2,7 +2,7 @@
 title = "CO₂ price"
 description = "BEHG CO₂ price 2021–2027: fixed price, the 55–65 EUR corridor, auction result, and the CO2KostAufG prices for landlord, tenant and district heating."
 weight = 50
-updated = 2026-12-24
+updated = 2026-12-25
 
 [extra]
 search_title = "CO₂ price 2027: BEHG, CO2KostAufG, district heating"
@@ -49,30 +49,24 @@ assert_eq!([min.value, max.value, sale.value, later.value].map(|p| p.to_string()
 assert_eq!(result.unwrap().to_string(), "65 EUR/t");
 ```
 
-Match with `..`: the variant is `#[non_exhaustive]`, so a later stage can be added without breaking your code.
+## Which sale does a price come from? {#certificate}
 
-## Is a stated price possible? {#admits}
-
-A CO₂ price that a supplier, a tariff sheet or a form states can be tested against the year: `admits` is true for
-the fixed price of a fixed year, and in 2026 and 2027 for any price in the corridor, the sale price and the later
-price (§ 10 Abs. 2 BEHG, §§ 14, 15 BEHV).
+`certificate` takes a CO₂ price that a supplier, a tariff sheet or a form states, and returns it with the name, law and
+source of its sale, or `None` if no certificate of that year costs that much.
 
 ```rust
-use abgaben::{CARBON_PRICE_YEARS, carbon_price};
+use abgaben::carbon_price;
 use rust_decimal_macros::dec;
 
-assert!(carbon_price(2024).unwrap().admits(dec!(45)));
-assert!(!carbon_price(2024).unwrap().admits(dec!(55))); // the price of 2025
-
-let law = carbon_price(2026).unwrap();
-assert!(law.admits(dec!(61.37)) && law.admits(dec!(68)) && law.admits(dec!(70)));
-assert!(!law.admits(dec!(66.50)) && !law.admits(dec!(80)));
-
-assert_eq!(CARBON_PRICE_YEARS, 2021..=2027);
+let year = carbon_price(2026).unwrap();
+let bought = year.certificate(dec!(70)).unwrap();
+assert_eq!(format!("{bought:#}"), "CO₂-Nachkaufmengenpreis: 70 EUR/t (§ 15 BEHV)");
+assert_eq!(year.certificate(dec!(61.37)).unwrap().law, "§ 10 Abs. 2 Satz 4 BEHG"); // an auction
+assert!(year.certificate(dec!(80)).is_none());
 ```
 
-It tests the price of one certificate bought from the state. An average over stages, such as 66.50 EUR from half at
-65 and half at 68, is not admitted, nor is a price paid to another company: judge those yourself.
+It tests the price of one certificate bought from the state. An average over stages, such as 66.50 EUR from half at 65
+and half at 68, is none, nor is a price paid to another company: judge those yourself.
 
 ## Landlord and tenant {#landlord-and-tenant}
 

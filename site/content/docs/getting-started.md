@@ -2,7 +2,7 @@
 title = "Getting started"
 description = "Install abgaben and read the electricity tax, the levies, a household's kilowatt-hour and the CO₂ cost of heating, each with its law and source."
 weight = 10
-updated = 2026-12-24
+updated = 2026-12-25
 
 [extra]
 search_title = "Getting started: German energy levies and taxes in Rust"
@@ -74,8 +74,6 @@ fn main() -> Result<(), Error> {
 }
 ```
 
-The same program is in the repository: `cargo run --example household -- 2027`.
-
 ## The CO₂ cost of heating
 
 The CO₂ price is per tonne; a bill is per kilowatt-hour, litre or kilogram. `carbon_cost` converts with the
@@ -100,8 +98,7 @@ fn main() -> Result<(), Error> {
 }
 ```
 
-The result is exact. A price with so many decimal places that the product would have to be rounded is an
-[error](@/docs/answers-and-errors.md#errors), never a silently shortened number.
+The result is exact; a product that would have to be rounded is an [error](@/docs/answers-and-errors.md#errors).
 
 ## When a year is missing
 
@@ -109,13 +106,20 @@ A year that has not been published is an error, never the year before:
 
 {{ load_data(path="includes/snippet-error.md", format="plain") }}
 
-Ask for the next year in your code and fall back deliberately, or update the crate. Where the law sets a day
-for the publication, the error carries it in [`due`](@/docs/answers-and-errors.md#errors). When each year's figures
-are published is on [Verification](@/docs/verification.md#calendar).
+Update the crate, or fall back deliberately. Where the law sets a day for the publication, the error carries it in
+[`due`](@/docs/answers-and-errors.md#errors).
 
-## What next
+## Fixed at build time {#const}
 
-- [All figures](@/docs/figures.md): every figure of every year held on one page.
-- [Electricity](@/docs/electricity.md), [Heating](@/docs/heating.md), [CO₂ price](@/docs/co2.md) and
-  [Concession fee](@/docs/concession-fee.md): the law behind each figure.
-- [Answers and errors](@/docs/answers-and-errors.md): `Rate`, `Source`, reservations, JSON.
+Every lookup is a `const fn`. A program that needs one known year can fix its figure when it is built: it costs nothing
+at run time, and a year the crate does not hold stops the build.
+
+```rust
+use abgaben::{ConsumerGroup, Rate, levies};
+
+const LEVIES: [Rate; 3] = match levies(2027, ConsumerGroup::A) {
+    Ok(levies) => levies,
+    Err(_) => panic!("no levies for this year"),
+};
+assert_eq!(LEVIES[0].to_string(), "0.451 ct/kWh");
+```

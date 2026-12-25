@@ -1,6 +1,6 @@
 use core::ops::RangeInclusive;
 
-use crate::{Decimal, Error, Rate, Source, Unit, milli, within};
+use crate::{Date, Decimal, Error, Rate, Source, Unit, check, decimal, within};
 
 /// The group a kilowatt-hour falls into for the [`grid_use_surcharge`].
 ///
@@ -80,29 +80,40 @@ const GRID_USE_A: &[Published] = published! {
 /// ```
 pub const LEVY_YEARS: RangeInclusive<i32> = CHP[0].year..=CHP[CHP.len() - 1].year;
 
-fn published(what: &'static str, table: &[Published], year: i32, law: &'static str) -> Result<Rate, Error> {
+// Every table holds every year of `LEVY_YEARS`, in order: `published` relies on it.
+const _: () = {
+    let tables = [CHP, OFFSHORE, GRID_USE_A];
+    let mut t = 0;
+    while t < tables.len() {
+        assert!(tables[t].len() == CHP.len());
+        let mut i = 0;
+        while i < CHP.len() {
+            assert!(tables[t][i].year == CHP[0].year + i as i32);
+            i += 1;
+        }
+        t += 1;
+    }
+};
+
+const fn published(
+    what: &'static str,
+    table: &[Published],
+    year: i32,
+    law: &'static str,
+) -> Result<Rate, Error> {
     // § 11 EnFG: by 25 October of the year before.
     let next = "the operators publish a year by 25 October of the year before";
-    let (first, last) = (*LEVY_YEARS.start(), *LEVY_YEARS.end());
-    within(what, year, (first, last), next, Some((1, 10, 25)))?;
-    // Every table holds every year of `LEVY_YEARS`, as the test below checks.
-    let row = table.iter().find(|row| row.year == year).ok_or(Error::NoData {
-        what,
-        year,
-        first,
-        last,
-        next,
-        due: None,
-    })?;
+    check!(within(what, year, &LEVY_YEARS, next, Some((1, 10, 25))));
+    let row = &table[(year - table[0].year) as usize];
     Ok(Rate {
         name: row.name,
-        value: milli(row.thousandths),
+        value: decimal(row.thousandths, 3),
         unit: Unit::CentPerKwh,
         law,
         source: Source {
             title: "netztransparenz.de, transmission system operators",
             url: row.url,
-            read: "2026-12-11",
+            read: Date::new(2026, 12, 11),
         },
         reservation: None,
     })
@@ -123,8 +134,11 @@ fn published(what: &'static str, table: &[Published], year: i32, law: &'static s
 ///
 /// [`Error::NoData`] outside 2023–2027.
 #[doc(alias = "Umlagen")]
-pub fn levies(year: i32, group: ConsumerGroup) -> Result<[Rate; 3], Error> {
-    Ok([chp_levy(year)?, offshore_levy(year)?, grid_use_surcharge(year, group)?])
+pub const fn levies(year: i32, group: ConsumerGroup) -> Result<[Rate; 3], Error> {
+    match (chp_levy(year), offshore_levy(year), grid_use_surcharge(year, group)) {
+        (Ok(chp), Ok(offshore), Ok(grid_use)) => Ok([chp, offshore, grid_use]),
+        (Err(error), ..) | (_, Err(error), _) | (.., Err(error)) => Err(error),
+    }
 }
 
 /// The CHP levy (KWKG-Umlage) for a calendar year, for consumption without a privilege.
@@ -133,7 +147,7 @@ pub fn levies(year: i32, group: ConsumerGroup) -> Result<[Rate; 3], Error> {
 ///
 /// [`Error::NoData`] outside 2023–2027.
 #[doc(alias = "KWKG-Umlage")]
-pub fn chp_levy(year: i32) -> Result<Rate, Error> {
+pub const fn chp_levy(year: i32) -> Result<Rate, Error> {
     published("CHP levy", CHP, year, "§ 12 EnFG, § 26 KWKG")
 }
 
@@ -143,7 +157,7 @@ pub fn chp_levy(year: i32) -> Result<Rate, Error> {
 ///
 /// [`Error::NoData`] outside 2023–2027.
 #[doc(alias = "Offshore-Netzumlage")]
-pub fn offshore_levy(year: i32) -> Result<Rate, Error> {
+pub const fn offshore_levy(year: i32) -> Result<Rate, Error> {
     published("offshore grid levy", OFFSHORE, year, "§ 12 EnFG, § 17f EnWG")
 }
 
@@ -158,27 +172,18 @@ pub fn offshore_levy(year: i32) -> Result<Rate, Error> {
 /// [`Error::NoData`] outside 2023–2027.
 #[doc(alias = "Aufschlag für besondere Netznutzung")]
 #[doc(alias = "StromNEV-Umlage")]
-pub fn grid_use_surcharge(year: i32, group: ConsumerGroup) -> Result<Rate, Error> {
+pub const fn grid_use_surcharge(year: i32, group: ConsumerGroup) -> Result<Rate, Error> {
     let law =
         if year < 2025 { "§ 19 Abs. 2 StromNEV" } else { "§ 19 Abs. 2 StromNEV, BNetzA BK8-24-001-A" };
-    let a = published("surcharge for special grid use", GRID_USE_A, year, law)?;
-    Ok(Rate {
-        value: match group {
-            ConsumerGroup::A => a.value,
-            ConsumerGroup::B => milli(50),
-            ConsumerGroup::C => milli(25),
-            ConsumerGroup::Storage => Decimal::ZERO,
-        },
-        ..a
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn every_table_holds_every_year() {
-        for table in [super::CHP, super::OFFSHORE, super::GRID_USE_A] {
-            assert!(table.iter().map(|row| row.year).eq(super::LEVY_YEARS));
-        }
-    }
+    let a = match published("surcharge for special grid use", GRID_USE_A, year, law) {
+        Ok(rate) => rate,
+        Err(error) => return Err(error),
+    };
+    let value = match group {
+        ConsumerGroup::A => a.value,
+        ConsumerGroup::B => decimal(50, 3),
+        ConsumerGroup::C => decimal(25, 3),
+        ConsumerGroup::Storage => Decimal::ZERO,
+    };
+    Ok(Rate { value, ..a })
 }

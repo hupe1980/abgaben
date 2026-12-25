@@ -1,4 +1,4 @@
-use crate::{Rate, Source, Unit, centi};
+use crate::{Date, Rate, Source, Unit, decimal};
 
 /// The size of a municipality, by the population figure its state's statistical office publishes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -108,13 +108,13 @@ pub const fn concession_fee_cap(fee: ConcessionFee) -> Rate {
     };
     Rate {
         name: "Konzessionsabgabe, Höchstbetrag",
-        value: centi(hundredths),
+        value: decimal(hundredths, 2),
         unit: Unit::CentPerKwh,
         law,
         source: Source {
             title: "KAV, last amended 2025-12-18",
             url: "https://www.gesetze-im-internet.de/kav/__2.html",
-            read: "2026-12-11",
+            read: Date::new(2026, 12, 11),
         },
         reservation: None,
     }

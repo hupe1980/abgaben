@@ -68,7 +68,7 @@ a = "For a household (consumer group A′): KWKG-Umlage 0.451 ct/kWh, Offshore-N
 
 [[extra.faq]]
 q = "What does a tonne of CO₂ cost under the BEHG in 2026 and 2027?"
-a = "Certificates are auctioned within a corridor of 55 to 65 EUR per tonne (§ 10 Abs. 2 BEHG). Every auction of 2026 ended at 65 EUR. Afterwards they are sold at 68 EUR (2026) or 71 EUR (2027) under § 14 BEHV, and later, until 31 August of the next year and for up to 10 %, at 70 or 73 EUR under § 15 BEHV. What a supplier passes on depends on what it bought when. abgaben: carbon_price(year), and admits(price) to test a stated price against these stages."
+a = "Certificates are auctioned within a corridor of 55 to 65 EUR per tonne (§ 10 Abs. 2 BEHG). Every auction of 2026 ended at 65 EUR. Afterwards they are sold at 68 EUR (2026) or 71 EUR (2027) under § 14 BEHV, and later, until 31 August of the next year and for up to 10 %, at 70 or 73 EUR under § 15 BEHV. What a supplier passes on depends on what it bought when. abgaben: carbon_price(year), and certificate(price) for the stage and provision of a stated price."
 
 [[extra.faq]]
 q = "Which CO₂ price do landlord and tenant share by?"
@@ -85,6 +85,10 @@ a = "0.18139464 kg per billed kilowatt-hour from 2023 (EBeV 2030: 3.2508 GJ per 
 [[extra.faq]]
 q = "When are next year's levies published?"
 a = "The transmission system operators publish the KWKG-Umlage, the Offshore-Netzumlage and the Aufschlag für besondere Netznutzung by 25 October of the year before (§ 11 EnFG). Until then abgaben returns an error that says so, never last year's figure."
+
+[[extra.faq]]
+q = "Is there a JSON file or API with German energy levies and taxes?"
+a = "Yes: https://hupe1980.github.io/abgaben/figures.json holds every figure of abgaben, one object per figure and year, with official name, value, unit, law, source link and reading date. It is free to use, needs no key and is written by the library itself."
 
 [[extra.faq]]
 q = "Does abgaben include value added tax, exemptions or grid fees?"

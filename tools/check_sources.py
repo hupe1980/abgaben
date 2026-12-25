@@ -5,8 +5,8 @@
     python3 -I tools/check_sources.py --offline  # only: is every address on RATES.md watched, and over https?
     python3 -I tools/check_sources.py --silent-hosts-warn  # on a schedule: a host that answers nothing is a warning
 
-Exit code 1 means: a page no longer shows a figure the crate holds, a law was amended since it was read, a page
-could not be read, an address of RATES.md is not watched, or a publication is due. Read the page, then change the
+Exit code 1 means: a page no longer shows a figure the crate holds or already shows the next year's, a law was amended
+since it was read, a page could not be read, an address of RATES.md is not watched, or a publication is due. Read the page, then change the
 crate by hand; this script never changes a file. Standard library only.
 """
 import concurrent.futures
@@ -34,13 +34,23 @@ def grid_use(year):
     return url(GRID_USE + (f"-19-StromNEV-Umlage-{year}" if year < 2025 else f"Aufschlag-für-besondere-Netznutzung-{year}"))
 
 
+# The first year not held. A page of the last year that mentions it means: the next figures are out, read them.
+NEXT = 2028
+
+
+def until_next(year, name):
+    return [f"!{name}[ -]{NEXT}"] if year == NEXT - 1 else []
+
+
 # (address, patterns). A pattern starting with "!" must NOT appear.
-CHECKS = [(url(TSO + f"KWKG/KWKG-Umlage/KWKG-Umlagen-Übersicht/KWKG-Umlage-{y}"), [rf"Höhe von {v} ct/kWh"]) for y, v in
+CHECKS = [(url(TSO + f"KWKG/KWKG-Umlage/KWKG-Umlagen-Übersicht/KWKG-Umlage-{y}"),
+           [rf"Höhe von {v} ct/kWh"] + until_next(y, "KWKG-Umlage")) for y, v in
           [(2023, "0,357"), (2024, "0,275"), (2025, "0,277"), (2026, "0,446"), (2027, "0,451")]]
 CHECKS += [(url(TSO + f"Sonstige-Umlagen/Offshore-Netzumlage/Offshore-Netzumlagen-Übersicht/Offshore-Netzumlage-{y}"),
-            [rf"Höhe von {v} ct/kWh"]) for y, v in
+            [rf"Höhe von {v} ct/kWh"] + until_next(y, "Offshore[ -]Netzumlage")) for y, v in
            [(2023, "0,591"), (2024, "0,656"), (2025, "0,816"), (2026, "0,941"), (2027, "1,143")]]
-CHECKS += [(grid_use(y), [rf"{y} {v} ct/kWh 0,050 ct/kWh 0,025 ct/kWh 0,000 ct/kWh"] + extra) for y, v, extra in
+CHECKS += [(grid_use(y), [rf"{y} {v} ct/kWh 0,050 ct/kWh 0,025 ct/kWh 0,000 ct/kWh"] + extra
+            + until_next(y, "Aufschlag für besondere Netznutzung")) for y, v, extra in
            [(2023, "0,417", []), (2024, "0,643", []), (2025, "1,558", []), (2026, "1,559", []),
             (2027, "2,027", ["!Vorbehalt", "!Rechtssicherheit"])]]
 CHECKS += [
@@ -85,7 +95,8 @@ CHECKS += [
         "Im Zeitraum vom 01.01.2027 bis zum 31.12.2027 beträgt daher der maßgebliche Preis je Emissionszertifikat: 65 Euro",
         # Bills issued in a year take the average of the year before; the page once writes it "202 4".
     ] + [rf"für Rechnungsstellungen im Kalenderjahr {y} .{{0,330}}Zertifikatepreis 202 ?{y - 2021} betrug {v} Euro"
-         for y, v in [(2023, "80,40"), (2024, "83,68"), (2025, "65,01"), (2026, "73,86"), (2027, "80,63")]]),
+         for y, v in [(2023, "80,40"), (2024, "83,68"), (2025, "65,01"), (2026, "73,86"), (2027, "80,63")]]
+     + [rf"!31\.12\.{NEXT} beträgt", f"!Rechnungsstellungen im Kalenderjahr {NEXT}"]),
     (LAW + "co2kostaufg/__4.html", [
         "bis einschließlich zum Jahr 2025 dem Festpreis",
         "im Jahr 2026: Dem Mittelwert des Preiskorridors",

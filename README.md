@@ -7,11 +7,8 @@
 German energy levies and taxes by year, in Rust. Every figure carries its official name, its law, a link to the page
 it was read from and the day it was read.
 
-For anyone who quotes, compares or bills electricity, gas or heating oil in Germany, or calculates what a kilowatt-hour
-costs a household, a heat pump or a car.
-
 **[Website](https://hupe1980.github.io/abgaben/)** ·
-**[All figures on one page](RATES.md)** ·
+**[All figures on one page](RATES.md)**, also [as JSON](https://hupe1980.github.io/abgaben/figures.json) ·
 **[API reference](https://docs.rs/abgaben)**
 
 ```sh
@@ -50,20 +47,18 @@ fn main() -> Result<(), abgaben::Error> {
 | Tax | Stromsteuer 2003–2027, with the reduced rates for rail (from 2004) and shore power (from 2012) | Energiesteuer for heating 2021–2027 |
 | Levies | KWKG-Umlage, Offshore-Netzumlage and the Aufschlag für besondere Netznutzung (§ 19 StromNEV) by consumer group, 2023–2027 | – |
 | Concession fee | ceilings by size of municipality | the same, for gas |
-| CO₂ | – | BEHG price 2021–2027 with every stage of the 2026 and 2027 sales, and a check whether a stated price is one of them; the prices landlords and tenants share by, 2021–2027, and for district heating, 2023–2027; CO₂ per billed kWh, litre or kilogram, and what it costs at your price |
+| CO₂ | – | BEHG price 2021–2027 with every stage of the 2026 and 2027 sales; the prices landlords and tenants share by, 2021–2027, and for district heating, 2023–2027; CO₂ per billed kWh, litre or kilogram, and its cost at your price |
 
 ## What you can rely on
 
-- **A missing year is an error,** never last year's rate. The error says which years are held and when the next one
-  is published, with the day where the law sets one (`Error::NoData::due`). `LEVY_YEARS`, `CARBON_PRICE_YEARS` and
-  `ElectricityUse::years` hold the years, to ask before you call.
-- **Every figure explains itself:** `{:#}` prints name, figure and law; `rate.source` has the link and the reading
-  date; `rate.reservation` says why a figure may still change.
-- **Exact.** Decimals only, net of value added tax. A product that would have to be rounded is an error, not a
-  silently rounded number.
-- **Checked against the source.** The tests hold every figure a second time, typed from the publication, and
-  [a script](tools/check_sources.py) compares them with the official pages before every release. It fails if a law was
-  amended or a publication is due.
+- **A missing year is an error,** never last year's rate. It names the years held and, where the law sets one, the day
+  the next one is due. Every lookup is a `const fn`, so a missing year can
+  [stop the build](https://docs.rs/abgaben/latest/abgaben/#at-compile-time).
+- **Every figure explains itself:** official name, law, link, reading date, and a `reservation` if it may still change.
+- **Exact.** Decimals only, net of value added tax. A product that would have to be rounded is an error.
+- **Checked against the source.** The tests hold every figure a second time, typed from the publication.
+  [A script](tools/check_sources.py) compares them with the official pages and fails if a figure changes, a law is
+  amended or the next year's figures appear.
 - **Small.** `no_std`, no allocation, no I/O, one dependency (`rust_decimal`). Optional `serde`.
 
 ## Four traps it keeps you out of
@@ -71,25 +66,19 @@ fn main() -> Result<(), abgaben::Error> {
 - **Gas is billed by gross calorific value, but the CO₂ factor refers to the net one.** Converting with 3.6 instead
   of 3.2508 GJ/MWh overstates the CO₂ cost by about 11 %. `emission_factor` and `carbon_cost` work per billed
   kilowatt-hour.
-- **There is more than one CO₂ price in 2026 and 2027.** Certificates are auctioned within a corridor (55 to 65 EUR;
-  every auction of 2026 ended at 65), then sold at 68 or 71 EUR, then for a limited time at 70 or 73 EUR. What a
-  supplier passes on depends on what it bought when. `carbon_price` returns every stage, and
-  `CarbonPrice::admits` tells whether a price someone states is one of them.
-- **Landlords and tenants share by prices of their own.** 65 EUR for fuel delivered in 2027
-  (`carbon_price_for_cost_sharing`), but 80.63 EUR on bills issued in 2027 for district heating from plants in the
-  European trading system (`carbon_price_for_network_heat`).
-- **The Stromsteuer of 2027 is a one-year rate.** 0.1 ct/kWh instead of 2.05, and rail loses its reduction. A bill
-  spanning 2026 and 2027 shows both rates; ask `electricity_tax` for each year.
+- **There is more than one CO₂ price in 2026 and 2027:** auctions between 55 and 65 EUR, then a sale at 68 or 71, then
+  a later purchase at 70 or 73. `carbon_price` returns every stage, `CarbonPrice::certificate` the stage and provision
+  of a price someone states.
+- **Landlords and tenants share by prices of their own:** 65 EUR for fuel delivered in 2027
+  (`carbon_price_for_cost_sharing`), 80.63 EUR on bills issued in 2027 for district heating from plants in the European
+  trading system (`carbon_price_for_network_heat`).
+- **The Stromsteuer of 2027 is a one-year rate:** 0.1 ct/kWh instead of 2.05, and rail loses its reduction. A bill
+  spanning 2026 and 2027 shows both.
 
 ## What it leaves to you
 
 Exemptions and refunds (§§ 9, 9a, 9b StromStG, §§ 21 ff. EnFG), the concession fee a municipality has actually agreed,
 grid fees, value added tax and the bill itself. Not tax or legal advice: the law and the publication decide.
-
-## Status
-
-Before 1.0 the API may change. A new year is added when it is published: the levies by 25 October, the taxes when the
-law is read again, the CO₂ price for sharing costs in December.
 
 ## License
 

@@ -82,9 +82,8 @@ fn every_figure_explains_itself() {
             rate.source.url.is_ascii() && !rate.source.url.contains(' '),
             "ready to open: {year} {rate:#}"
         );
-        let date: Vec<_> =
-            rate.source.read.split('-').map(|part| (part.len(), part.parse::<u32>())).collect();
-        assert!(matches!(date[..], [(4, Ok(2026..)), (2, Ok(1..=12)), (2, Ok(1..=31))]), "{year} {rate:#}");
+        let Date { year: read, month, day } = rate.source.read;
+        assert!(read >= 2026 && (1..=12).contains(&month) && (1..=31).contains(&day), "{year} {rate:#}");
     }
 }
 
@@ -92,14 +91,6 @@ fn every_figure_explains_itself() {
 fn no_figure_carries_a_reservation() {
     let open: Vec<_> = all_figures().into_iter().filter(|(_, rate)| rate.reservation.is_some()).collect();
     assert_eq!(open, []);
-}
-
-#[test]
-fn the_levy_years_are_the_years_with_an_answer() {
-    assert_eq!(LEVY_YEARS, 2023..=2027);
-    for year in 2020..=2030 {
-        assert_eq!(levies(year, ConsumerGroup::A).is_ok(), LEVY_YEARS.contains(&year), "{year}");
-    }
 }
 
 #[test]
@@ -245,48 +236,108 @@ fn carbon_prices_as_in_the_law() {
 
 /// § 10 Abs. 2 BEHG, §§ 14, 15 BEHV: what the state sells a certificate at, one test per kind of year.
 #[test]
-fn a_fixed_year_admits_its_price_alone() {
+fn a_certificate_of_a_fixed_year_has_its_price_alone() {
     for (year, price) in
         [(2021, dec!(25)), (2022, dec!(30)), (2023, dec!(30)), (2024, dec!(45)), (2025, dec!(55))]
     {
         let law = carbon_price(year).unwrap();
-        assert!(law.admits(price) && law.admits(price + dec!(0.00)), "{year}");
+        let bought = law.certificate(price).unwrap();
+        assert_eq!((bought.value, bought.unit), (price, Unit::EuroPerTonne), "{year}");
+        assert_eq!((bought.name, bought.law), ("CO₂-Festpreis", "§ 10 Abs. 2 Satz 2 BEHG"), "{year}");
+        assert_eq!(law.certificate(price + dec!(0.00)), Some(bought), "{year}");
         for other in [price - dec!(0.01), price + dec!(0.01), dec!(0), -price, Decimal::MAX, Decimal::MIN] {
-            assert!(!law.admits(other), "{year} {other}");
+            assert_eq!(law.certificate(other), None, "{year} {other}");
         }
     }
     // 30 EUR was the price of 2022 and 2023, 55 EUR is in the corridor of 2026 and 2027.
-    let years =
-        |price| CARBON_PRICE_YEARS.filter(|&y| carbon_price(y).unwrap().admits(price)).collect::<Vec<_>>();
+    let years = |price| {
+        CARBON_PRICE_YEARS
+            .filter(|&year| carbon_price(year).unwrap().certificate(price).is_some())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(years(dec!(30)), [2022, 2023]);
     assert_eq!(years(dec!(55)), [2025, 2026, 2027]);
 }
 
 #[test]
-fn an_auction_year_admits_the_corridor_and_the_two_later_prices() {
+fn a_certificate_of_an_auction_year_names_its_sale() {
+    const AUCTION: (&str, &str) = ("CO₂-Zuschlagspreis", "§ 10 Abs. 2 Satz 4 BEHG");
     for (year, sale, later) in [(2026, dec!(68), dec!(70)), (2027, dec!(71), dec!(73))] {
         let law = carbon_price(year).unwrap();
-        for price in [dec!(55), dec!(55.01), dec!(60), dec!(64.99), dec!(65), dec!(65.000), sale, later] {
-            assert!(law.admits(price), "{year} {price}");
+        for (price, (name, provision), page) in [
+            (dec!(55), AUCTION, "/behg/__10.html"),
+            (dec!(55.01), AUCTION, "/behg/__10.html"),
+            (dec!(61.37), AUCTION, "/behg/__10.html"),
+            (dec!(64.99), AUCTION, "/behg/__10.html"),
+            (dec!(65.000), AUCTION, "/behg/__10.html"),
+            (sale, ("CO₂-Überschussmengenpreis", "§ 14 BEHV"), "/behv/__14.html"),
+            (later, ("CO₂-Nachkaufmengenpreis", "§ 15 BEHV"), "/behv/__15.html"),
+        ] {
+            let bought = law.certificate(price).unwrap();
+            assert_eq!((bought.value, bought.name, bought.law), (price, name, provision), "{year}");
+            assert!(bought.source.url.ends_with(page), "{year} {price}");
         }
         let between = (sale + later) / dec!(2);
         for price in [dec!(54.99), dec!(65.01), dec!(66.50), sale - dec!(0.01), between, later + dec!(0.01)] {
-            assert!(!law.admits(price), "{year} {price}");
+            assert_eq!(law.certificate(price), None, "{year} {price}");
         }
         for price in [dec!(0), dec!(-60), Decimal::MAX, Decimal::MIN] {
-            assert!(!law.admits(price), "{year} {price}");
+            assert_eq!(law.certificate(price), None, "{year} {price}");
         }
     }
     // Each year's later prices are its own.
-    assert!(!carbon_price(2026).unwrap().admits(dec!(71)) && !carbon_price(2027).unwrap().admits(dec!(68)));
+    assert_eq!(carbon_price(2026).unwrap().certificate(dec!(71)), None);
+    assert_eq!(carbon_price(2027).unwrap().certificate(dec!(68)), None);
 }
 
 #[test]
-fn the_carbon_price_years_are_the_years_with_an_answer() {
-    assert_eq!(CARBON_PRICE_YEARS, 2021..=2027);
-    for year in 2015..=2032 {
-        assert_eq!(carbon_price(year).is_ok(), CARBON_PRICE_YEARS.contains(&year), "{year}");
+fn the_years_of_a_figure_are_the_years_with_an_answer() {
+    type Asks = fn(i32) -> bool;
+    let figures: [(_, _, Asks); 6] = [
+        (LEVY_YEARS, 2023..=2027, |year| levies(year, ConsumerGroup::A).is_ok()),
+        (ENERGY_TAX_YEARS, 2021..=2027, |year| energy_tax(year, Fuel::LiquidGas).is_ok()),
+        (CARBON_PRICE_YEARS, 2021..=2027, |year| carbon_price(year).is_ok()),
+        (COST_SHARING_YEARS, 2021..=2027, |year| carbon_price_for_cost_sharing(year).is_ok()),
+        (NETWORK_HEAT_YEARS, 2023..=2027, |year| carbon_price_for_network_heat(year).is_ok()),
+        (EMISSION_FACTOR_YEARS, 2021..=2027, |year| emission_factor(year, Fuel::HeatingOil).is_ok()),
+    ];
+    for (years, typed, answers) in figures {
+        assert_eq!(years, typed);
+        for year in 2000..=2035 {
+            assert_eq!(answers(year), typed.contains(&year), "{year}");
+        }
     }
+}
+
+/// Fixes a figure when the test is built, asks for it again when it runs, and compares.
+macro_rules! assert_fixed_at_build_time {
+    ($($type:ty = $lookup:expr),+ $(,)?) => {$({
+        const FIXED: $type = match $lookup {
+            Ok(figure) => figure,
+            Err(_) => panic!("no figure for this year"),
+        };
+        assert_eq!($lookup, Ok(FIXED), stringify!($lookup));
+    })+};
+}
+
+#[test]
+fn every_lookup_works_at_build_time() {
+    assert_fixed_at_build_time! {
+        [Rate; 3] = levies(2027, ConsumerGroup::B),
+        Rate = chp_levy(2023),
+        Rate = offshore_levy(2025),
+        Rate = grid_use_surcharge(2024, ConsumerGroup::C),
+        Rate = electricity_tax(2003, ElectricityUse::Ordinary),
+        Rate = electricity_tax(2027, ElectricityUse::RailOrTrolleybus),
+        Rate = energy_tax(2021, Fuel::HeatingOil),
+        CarbonPrice = carbon_price(2025),
+        CarbonPrice = carbon_price(2026),
+        Rate = carbon_price_for_cost_sharing(2027),
+        Rate = carbon_price_for_network_heat(2023),
+        Rate = emission_factor(2022, Fuel::NaturalGas),
+    }
+    const CAP: Rate = concession_fee_cap(ConcessionFee::GasSpecialContract);
+    assert_eq!(CAP.value, dec!(0.03));
 }
 
 #[test]

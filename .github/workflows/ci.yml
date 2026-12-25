@@ -23,10 +23,11 @@ jobs:
       - run: cargo test --locked --all-features
       - run: cargo test --locked
       - run: cargo run --locked --example household -- 2027
-      - name: RATES.md matches the tables
+      - name: RATES.md and figures.json match the tables
         run: |
           cargo run --locked -q --example rates | diff -u RATES.md -
           diff -u RATES.md site/includes/rates.md
+          cargo run --locked -q --example json --features serde | diff -u site/static/figures.json -
       - name: the source check's tests; every address on RATES.md is watched
         run: |
           python3 -I tools/test_check_sources.py

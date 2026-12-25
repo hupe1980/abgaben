@@ -5,6 +5,9 @@ name: Sources
 on:
   schedule:
     - cron: '17 6 * * 1'
+    # Daily while the next year's figures are due: the levies by 25 October, the CO₂ prices in December.
+    - cron: '17 14 25-31 10 *'
+    - cron: '17 14 10-31 12 *'
   workflow_dispatch:
 
 permissions:

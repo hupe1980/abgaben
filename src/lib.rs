@@ -10,13 +10,14 @@
 //! | Energy tax (Energiesteuer) on gas, heating oil, liquid gas | [`energy_tax`] | 2021–2027 |
 //! | Ceiling of the concession fee (Konzessionsabgabe) | [`concession_fee_cap`] | as in force |
 //! | National CO₂ price (BEHG) | [`carbon_price`] | 2021–2027 |
-//! | Whether that year's law admits a stated CO₂ price | [`CarbonPrice::admits`] | 2021–2027 |
+//! | Which sale and provision a stated CO₂ price stems from | [`CarbonPrice::certificate`] | 2021–2027 |
 //! | CO₂ price for sharing costs between landlord and tenant | [`carbon_price_for_cost_sharing`] | 2021–2027 |
 //! | The same for heat from a network with EU ETS 1 plants, by the year of the bill | [`carbon_price_for_network_heat`] | 2023–2027 |
 //! | CO₂ per kilowatt-hour, litre or kilogram of fuel | [`emission_factor`] | 2021–2027 |
 //! | CO₂ cost of the same at your certificate price | [`carbon_cost`] | 2021–2027 |
 //!
-//! The years held are values too: [`LEVY_YEARS`], [`CARBON_PRICE_YEARS`] and [`ElectricityUse::years`].
+//! The years held are values too: [`LEVY_YEARS`], [`ENERGY_TAX_YEARS`], [`CARBON_PRICE_YEARS`], [`COST_SHARING_YEARS`],
+//! [`NETWORK_HEAT_YEARS`], [`EMISSION_FACTOR_YEARS`] and [`ElectricityUse::years`].
 //!
 //! All figures on one page: [RATES.md](https://github.com/hupe1980/abgaben/blob/main/RATES.md). The law behind
 //! each, explained: <https://hupe1980.github.io/abgaben/>.
@@ -41,6 +42,27 @@
 //!      the operators publish a year by 25 October of the year before"
 //! );
 //! # Ok::<(), Error>(())
+//! ```
+//!
+//! # At compile time
+//!
+//! Every lookup is a `const fn`. A figure in a `const` costs nothing at run time, and a missing year stops the build:
+//!
+//! ```
+//! use abgaben::{ElectricityUse, Rate, electricity_tax};
+//!
+//! const TAX: Rate = match electricity_tax(2027, ElectricityUse::Ordinary) {
+//!     Ok(rate) => rate,
+//!     Err(_) => panic!("no electricity tax for this year"),
+//! };
+//! assert_eq!(TAX.to_string(), "0.1 ct/kWh");
+//! ```
+//!
+//! ```compile_fail,E0080
+//! const LEVY: abgaben::Rate = match abgaben::chp_levy(2028) {
+//!     Ok(rate) => rate,
+//!     Err(_) => panic!("no CHP levy for this year"),
+//! };
 //! ```
 //!
 //! # Principles
@@ -72,16 +94,17 @@ mod levies;
 mod taxes;
 
 use core::fmt;
+use core::ops::RangeInclusive;
 
 pub use carbon::{
-    CARBON_PRICE_YEARS, CarbonPrice, carbon_cost, carbon_price, carbon_price_for_cost_sharing,
-    carbon_price_for_network_heat, emission_factor,
+    CARBON_PRICE_YEARS, COST_SHARING_YEARS, CarbonPrice, EMISSION_FACTOR_YEARS, NETWORK_HEAT_YEARS,
+    carbon_cost, carbon_price, carbon_price_for_cost_sharing, carbon_price_for_network_heat, emission_factor,
 };
 pub use concession::{ConcessionFee, Municipality, concession_fee_cap};
 pub use fuel::Fuel;
 pub use levies::{ConsumerGroup, LEVY_YEARS, chp_levy, grid_use_surcharge, levies, offshore_levy};
 pub use rust_decimal::Decimal;
-pub use taxes::{ElectricityUse, electricity_tax, energy_tax};
+pub use taxes::{ENERGY_TAX_YEARS, ElectricityUse, electricity_tax, energy_tax};
 
 /// The unit of a [`Rate`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -127,8 +150,8 @@ pub struct Source {
     pub title: &'static str,
     /// The page that shows the figure, ready to open.
     pub url: &'static str,
-    /// The day it was read, as `YYYY-MM-DD`.
-    pub read: &'static str,
+    /// The day it was read.
+    pub read: Date,
 }
 
 /// One figure that explains itself. Net of value added tax.
@@ -162,7 +185,7 @@ impl fmt::Display for Rate {
     }
 }
 
-/// A calendar day. `{}` shows it as `YYYY-MM-DD`.
+/// A calendar day. `{}` shows it as `YYYY-MM-DD`, and so does `serde`.
 ///
 /// ```
 /// use abgaben::{ConsumerGroup, Date, Error, levies};
@@ -178,6 +201,19 @@ pub struct Date {
     pub month: u8,
     /// The day of the month.
     pub day: u8,
+}
+
+impl Date {
+    const fn new(year: i32, month: u8, day: u8) -> Self {
+        Self { year, month, day }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for Date {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
 }
 
 impl fmt::Display for Date {
@@ -227,35 +263,40 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
-/// `thousandths` of the unit, so a table reads like the publication.
-const fn milli(thousandths: u32) -> Decimal {
-    Decimal::from_parts(thousandths, 0, 0, false, 3)
+/// `digits` with `scale` decimal places, so a table reads like the publication: `decimal(446, 3)` is 0.446.
+const fn decimal(digits: u32, scale: u32) -> Decimal {
+    Decimal::from_parts(digits, 0, 0, false, scale)
 }
 
-/// `hundredths` of the unit.
-const fn centi(hundredths: u32) -> Decimal {
-    Decimal::from_parts(hundredths, 0, 0, false, 2)
-}
-
-/// `first..=last` as a check that names both ends. `due` is the month and day the law names for a later year, and
-/// how many years before that year it falls.
-fn within(
+/// Refuses a year outside `years`, naming both ends. `due` is the month and day the law names for a later year, and how
+/// many years before that year it falls.
+const fn within(
     what: &'static str,
     year: i32,
-    (first, last): (i32, i32),
+    years: &RangeInclusive<i32>,
     next: &'static str,
     due: Option<(i32, u8, u8)>,
 ) -> Result<(), Error> {
-    if (first..=last).contains(&year) {
+    let (first, last) = (*years.start(), *years.end());
+    if first <= year && year <= last {
         return Ok(());
     }
-    let due = due.filter(|_| year > last).map(|(years_before, month, day)| Date {
-        year: year - years_before,
-        month,
-        day,
-    });
+    let due = match due {
+        Some((years_before, month, day)) if year > last => Some(Date::new(year - years_before, month, day)),
+        _ => None,
+    };
     Err(Error::NoData { what, year, first, last, next, due })
 }
+
+/// `?` for a `const fn`.
+macro_rules! check {
+    ($result:expr) => {
+        if let Err(error) = $result {
+            return Err(error);
+        }
+    };
+}
+use check;
 
 /// The Rust examples in README.md and on the website, compiled and run by `cargo test`.
 #[cfg(doctest)]

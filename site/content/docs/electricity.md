@@ -2,7 +2,7 @@
 title = "Electricity: tax and levies"
 description = "Stromsteuer 2027 (0.1 ct/kWh) and 2003 to 2026 (2.05 ct/kWh), KWKG-Umlage, Offshore-Netzumlage and § 19 StromNEV surcharge by year and consumer group, with sources."
 weight = 30
-updated = 2026-12-24
+updated = 2026-12-25
 
 [extra]
 search_title = "Stromsteuer 2027 and Umlagen 2027: KWKG, Offshore, § 19"
@@ -17,10 +17,8 @@ net of value added tax.
 The Stromsteuer is set by § 3 of the Stromsteuergesetz (StromStG): 20.50 EUR per megawatt-hour, which is
 2.05 ct/kWh, unchanged from 2003 to 2026. Two uses pay a reduced rate, each with a permit from the customs office.
 
-**2027 only:** § 16 StromStG (Haushaltsbegleitgesetz 2027)
-sets the EU minimum of 1 EUR/MWh, 0.1 ct/kWh, for
-every customer, rail included; shore power is unchanged
-([BGBl. 2026 I Nr. 393](https://www.recht.bund.de/bgbl/1/2026/393/VO.html)).
+**2027 only:** § 16 StromStG (Haushaltsbegleitgesetz 2027) sets the EU minimum of 1 EUR/MWh, 0.1 ct/kWh, for every
+customer, rail included; shore power is unchanged ([BGBl. 2026 I Nr. 393](https://www.recht.bund.de/bgbl/1/2026/393/VO.html)).
 
 | Use | Held from | to 2026 | 2027 | Law | In code |
 |---|--:|--:|--:|---|---|
@@ -92,14 +90,12 @@ assert_eq!(grid_use_surcharge(2024, ConsumerGroup::A).unwrap().name, "§ 19 Stro
 assert_eq!(grid_use_surcharge(2025, ConsumerGroup::A).unwrap().name, "Aufschlag für besondere Netznutzung");
 ```
 
-### Which rate counts {#which-rate}
-
-For 2024 the operators published two rates. abgaben holds the one in force, 0.643 ct/kWh, not the first one.
+For 2024 the operators published two rates; 0.643 ct/kWh is the one in force.
 
 ## Years held {#years}
 
-The levies from 2023 to 2027, the tax from each use's first year to 2027. `LEVY_YEARS` and `ElectricityUse::years`
-hold the ranges, to list or load them all; any other year is an [error](@/docs/answers-and-errors.md#errors).
+The levies from 2023 to 2027, the tax from each use's first year to 2027. Any other year is an
+[error](@/docs/answers-and-errors.md#errors).
 
 ```rust
 use abgaben::{ConsumerGroup, ElectricityUse, LEVY_YEARS, electricity_tax, levies};

@@ -2,7 +2,8 @@
 
 use abgaben::{
     ConcessionFee, ConsumerGroup, Decimal, ElectricityUse, Error, Fuel, Municipality, Rate,
-    carbon_price_for_network_heat, concession_fee_cap, electricity_tax, emission_factor, energy_tax, levies,
+    carbon_price_for_cost_sharing, carbon_price_for_network_heat, concession_fee_cap, electricity_tax,
+    emission_factor, energy_tax, levies,
 };
 
 const LANDING: &str = include_str!("../site/content/_index.md");
@@ -144,4 +145,96 @@ fn the_frequently_asked_questions_quote_the_library() {
     }
     let together: Decimal = levies.iter().map(|levy| levy.value).sum();
     assert!(LANDING.contains(&format!("{together} ct/kWh together")));
+    let in_2027 = electricity_tax(2027, ElectricityUse::Ordinary).unwrap();
+    assert!(LANDING.contains(&format!("a = \"{in_2027} (1 EUR per MWh")));
+
+    // The key figures an answer engine reads.
+    let llms = include_str!("../site/static/llms.txt");
+    let [chp, offshore, grid_use] = levies.map(|levy| levy.value);
+    for figure in [
+        format!("{since_2003} from 2003 to 2026"),
+        format!("{in_2027} in 2027 only"),
+        format!("KWKG-Umlage {chp}, Offshore-Netzumlage {offshore}"),
+        format!("(§ 19 StromNEV) {grid_use}, together {together} ct/kWh"),
+        format!("natural gas {}", energy_tax(2027, Fuel::NaturalGas).unwrap()),
+        format!("heating oil {}", energy_tax(2027, Fuel::HeatingOil).unwrap()),
+        format!("liquid gas {}", energy_tax(2027, Fuel::LiquidGas).unwrap()),
+        format!("{} for 2026", carbon_price_for_cost_sharing(2026).unwrap()),
+        format!("{} for 2027", carbon_price_for_cost_sharing(2027).unwrap()),
+        format!("{} on bills of 2027", carbon_price_for_network_heat(2027).unwrap()),
+        format!("natural gas: {} kg", emission_factor(2027, Fuel::NaturalGas).unwrap().value),
+    ] {
+        assert!(llms.contains(&figure), "{figure}");
+    }
+}
+
+#[test]
+fn the_website_names_the_version_of_the_package() {
+    let config = include_str!("../site/config.toml");
+    assert!(config.contains(concat!("\nversion = \"", env!("CARGO_PKG_VERSION"), "\"\n")));
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn the_data_file_holds_every_figure_once() {
+    use abgaben::*;
+    use serde_json::{Value, from_value, json};
+
+    fn stage(price: CarbonPrice, stage: &str) -> Option<Rate> {
+        match (price, stage) {
+            (CarbonPrice::Fixed(rate), "fixed") => Some(rate),
+            (CarbonPrice::Auction { min, .. }, "min") => Some(min),
+            (CarbonPrice::Auction { max, .. }, "max") => Some(max),
+            (CarbonPrice::Auction { result, .. }, "result") => result,
+            (CarbonPrice::Auction { sale, .. }, "sale") => Some(sale),
+            (CarbonPrice::Auction { later, .. }, "later") => Some(later),
+            _ => None,
+        }
+    }
+
+    let file: Vec<Value> = serde_json::from_str(include_str!("../site/static/figures.json")).unwrap();
+    let mut asked = std::collections::BTreeSet::new();
+    let mut per_figure = std::collections::BTreeMap::new();
+    for entry in &file {
+        let year = entry["year"].as_i64().unwrap_or_default() as i32;
+        let argument = |name: &str| entry[name].clone();
+        let figure = entry["figure"].as_str().unwrap();
+        let rate = match figure {
+            "chp_levy" => chp_levy(year),
+            "offshore_levy" => offshore_levy(year),
+            "grid_use_surcharge" => grid_use_surcharge(year, from_value(argument("group")).unwrap()),
+            "electricity_tax" => electricity_tax(year, from_value(argument("use")).unwrap()),
+            "energy_tax" => energy_tax(year, from_value(argument("fuel")).unwrap()),
+            "emission_factor" => emission_factor(year, from_value(argument("fuel")).unwrap()),
+            "carbon_price" => {
+                Ok(stage(carbon_price(year).unwrap(), entry["stage"].as_str().unwrap()).unwrap())
+            }
+            "carbon_price_for_cost_sharing" => carbon_price_for_cost_sharing(year),
+            "carbon_price_for_network_heat" => carbon_price_for_network_heat(year),
+            "concession_fee_cap" => Ok(concession_fee_cap(from_value(argument("fee")).unwrap())),
+            other => panic!("{other}"),
+        };
+        for (field, value) in json!(rate.unwrap()).as_object().unwrap() {
+            assert_eq!(&entry[field], value, "{entry}");
+        }
+        assert!(entry["value"].is_string(), "{entry}");
+        let question =
+            ["year", "group", "use", "fuel", "stage", "fee"].map(|name| argument(name).to_string());
+        assert!(asked.insert((figure, question)), "twice: {entry}");
+        *per_figure.entry(figure).or_insert(0) += 1;
+    }
+    // Counted by hand: years times arguments. Every entry is a different question, so none is missing.
+    let expected = [
+        ("carbon_price", 5 + 5 + 4), // no auction result for 2027 yet
+        ("carbon_price_for_cost_sharing", 7),
+        ("carbon_price_for_network_heat", 5),
+        ("chp_levy", 5),
+        ("concession_fee_cap", 3 * 4 + 3),
+        ("electricity_tax", 25 + 24 + 16),
+        ("emission_factor", 7 * 3),
+        ("energy_tax", 7 * 3),
+        ("grid_use_surcharge", 5 * 4),
+        ("offshore_levy", 5),
+    ];
+    assert_eq!(per_figure, std::collections::BTreeMap::from(expected));
 }

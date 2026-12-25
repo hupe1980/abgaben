@@ -95,6 +95,28 @@ class Check(unittest.TestCase):
         self.assertEqual(self.run_main(self.pages(**{"https://a.example/kwkg": "in Höhe von 0,500 ct/kWh"})), 1)
         self.assertIn("CHANGED         https://a.example/kwkg", self.output.getvalue())
 
+    def test_next_years_figure_fails_the_day_it_appears(self):
+        out = {
+            "KWKG-Umlage-2027": ["KWKG-Umlage 2028"],
+            "Offshore-Netzumlage-2027": ["Offshore Netzumlage 2028", "Offshore-Netzumlage 2028"],
+            "Netznutzung-2027": ["Aufschlag für besondere Netznutzung 2028"],
+            "kohlendioxidkostenaufteilungsgesetz_node.html": [
+                "Im Zeitraum vom 01.01.2028 bis zum 31.12.2028 beträgt daher der maßgebliche Preis",
+                "für Rechnungsstellungen im Kalenderjahr 2028",
+            ],
+        }
+        for page, news in out.items():
+            [patterns] = [patterns for address, patterns in check.CHECKS if address.endswith(page)]
+            awaited = [pattern for pattern in patterns if str(check.NEXT) in pattern]
+            self.assertTrue(awaited, page)
+            for text in news:
+                self.assertEqual(len(check.missing(text, awaited)), 1, text)
+                self.assertEqual(check.missing(text.replace("2028", "2027"), awaited), [], text)
+
+    def test_the_awaited_year_is_the_one_after_the_last_held(self):
+        levies = (HERE.parent / "src/levies.rs").read_text()
+        self.assertEqual(max(map(int, re.findall(r"\b(20\d\d) = ", levies))) + 1, check.NEXT)
+
     def test_a_reservation_that_comes_back_fails(self):
         self.assertEqual(self.run_main(self.pages(**{"https://b.example/tax": "20,50 Euro unter Vorbehalt"})), 1)
 

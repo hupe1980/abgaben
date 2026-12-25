@@ -6,6 +6,5 @@ template = "section.html"
 page_template = "page.html"
 +++
 
-New here? [Getting started](@/docs/getting-started.md) takes five minutes. Looking for a number?
-[All figures](@/docs/figures.md) has every one on a page, linked to its source. The rest explains the law
-behind them. Every type is in the [API reference](https://docs.rs/abgaben).
+Start with [Getting started](@/docs/getting-started.md), or look a number up in
+[All figures](@/docs/figures.md). The other pages explain the law behind them. Every type is in the [API reference](https://docs.rs/abgaben).

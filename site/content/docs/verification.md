@@ -2,13 +2,13 @@
 title = "Verification"
 description = "How the figures are read from the publication, typed twice, compared with the official pages and watched for amendments, and when new ones are published."
 weight = 80
-updated = 2026-12-24
+updated = 2026-12-25
 
 [extra]
 search_title = "How abgaben verifies German energy levies and taxes"
 +++
 
-A figure on a bill must be the published one. abgaben makes that checkable four ways.
+Every figure is read from the publication, typed twice and compared with the official page before each release.
 
 ## Read from the publication {#publication}
 
@@ -21,9 +21,7 @@ comparison sites may confirm a figure, never supply it. Each `Rate` names its pa
 ## Typed twice {#tests}
 
 The tables in the library and the tests hold every figure separately, each typed from the publication. A typo
-has to happen twice, the same way, to go unnoticed. Further tests check that every figure has a name, a law, an
-`https` source and a reading date, that no final figure carries a reservation, and
-that a CO₂ cost is exact or an error.
+has to happen twice, the same way, to go unnoticed.
 
 ## Read again {#sources}
 
@@ -32,10 +30,11 @@ A script, `tools/check_sources.py`, opens the 38 official pages and looks for ea
 
 - a page shows something else or cannot be read,
 - a law was amended since it was read, even if the paragraph with the figure reads as before,
+- the operators or the Umweltbundesamt show a figure for the next year,
 - a page the [figures](@/docs/figures.md) link to is not watched, or not served over `https`.
 
-It runs in full before every release, and every Monday on GitHub. The federal law portal does not answer GitHub's
-machines, so the weekly run warns about its pages instead of reading them.
+It runs in full before every release. On GitHub it runs every Monday, and daily in late October and December, when new
+figures are due; the federal law portal does not answer GitHub's machines, so these runs only warn about its pages.
 
 ## When new figures are published {#calendar}
 
@@ -47,9 +46,8 @@ machines, so the weekly run warns about its pages instead of reading them.
 | Result of the year's CO₂ auctions | the Deutsche Emissionshandelsstelle | after the last auction, in autumn |
 | Stromsteuer, Energiesteuer, BEHG prices, KAV ceilings | the legislator | when the law changes |
 
-The source check knows these dates and fails the day after one has passed without the figure in the
-library, so a publication is never missed quietly. From 2028 most fuels move to the European emissions
-trading system (EU ETS 2), so the national CO₂ figures end with 2027.
+The source check also fails when such a day has passed without the figure in the library. From 2028 most fuels move to
+the European emissions trading system (EU ETS 2), so the national CO₂ figures end with 2027.
 
 ## Exact {#exact}
 

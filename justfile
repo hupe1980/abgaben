@@ -16,15 +16,17 @@ lint:
     cargo clippy --all-targets --all-features
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 
-# RATES.md and its copy on the website are generated: both must match the tables.
+# RATES.md, its copy on the website and figures.json are generated: they must match the tables.
 rates:
     cargo run -q --example rates | diff -u RATES.md -
     diff -u RATES.md site/includes/rates.md
+    cargo run -q --example json --features serde | diff -u site/static/figures.json -
 
-# Write RATES.md and its copy on the website again after a change to a table.
+# Write RATES.md, its copy on the website and figures.json again after a change to a table.
 rates-write:
     cargo run -q --example rates > RATES.md
     cp RATES.md site/includes/rates.md
+    cargo run -q --example json --features serde > site/static/figures.json
 
 # The source check's own tests, and: is every address on RATES.md watched? No network.
 tools:

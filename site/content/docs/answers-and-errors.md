@@ -2,7 +2,7 @@
 title = "Answers and errors"
 description = "What abgaben returns: Rate with name, value, unit, law, source and reservation; the two errors and the day a missing year is due; JSON with serde."
 weight = 70
-updated = 2026-12-24
+updated = 2026-12-25
 
 [extra]
 search_title = "Rate, Source and Error: the abgaben API"
@@ -32,18 +32,15 @@ for emission factors. A kilowatt-hour of natural gas is one of gross calorific v
 |---|---|
 | `title` | `"netztransparenz.de, transmission system operators"`, or the law with its last amendment |
 | `url` | the page that shows the figure, ready to open |
-| `read` | `"2026-12-11"`, the day it was read |
-
-Put `source.url` next to the figure in your own interface, and a reader can check it in one click.
+| `read` | the day it was read, a `Date` shown as `2026-12-11` |
 
 ## Reservation {#reservation}
 
 `reservation` is `None` for a figure that is published and final. It is `Some(why)` for a figure that may still
 change: calculated ahead of its publication, or taken from a law that is passed but not in the Federal Law Gazette.
-No figure in this version carries one.
 
-Decide what your program does with it: show it, ask for confirmation, or refuse to bill. A test of your own that
-fails when a reservation appears is one line:
+Decide what your program does with it: show it, ask for confirmation, or refuse to bill. A test that fails when one
+appears:
 
 ```rust
 use abgaben::{ConsumerGroup, levies};
@@ -54,8 +51,8 @@ assert!(levies(2027, ConsumerGroup::A).unwrap().iter().all(|levy| levy.reservati
 ## CarbonPrice {#carbon-price}
 
 `carbon_price(year)` returns a `CarbonPrice`: `Fixed(rate)` up to 2025, `Auction { min, max, result, sale, later }`
-for 2026 and 2027. See [CO₂ price](@/docs/co2.md#auction). `admits(price)` tells whether the year's law
-[admits a stated price](@/docs/co2.md#admits).
+for 2026 and 2027. See [CO₂ price](@/docs/co2.md#auction). `certificate(price)` returns
+[the sale a stated price comes from](@/docs/co2.md#certificate).
 
 ## Errors {#errors}
 
@@ -78,14 +75,33 @@ assert_eq!(due, Some(Date { year: 2027, month: 10, day: 25 }));
 assert_eq!(due.unwrap().to_string(), "2027-10-25");
 ```
 
-To know the years before asking: `LEVY_YEARS`, `CARBON_PRICE_YEARS` and `ElectricityUse::years()`.
-
 ```rust
 use abgaben::{Error, Fuel, carbon_cost};
 use rust_decimal_macros::dec;
 
 assert_eq!(carbon_cost(2026, Fuel::NaturalGas, dec!(-1)), Err(Error::InvalidPrice));
 assert!(matches!(carbon_cost(2020, Fuel::NaturalGas, dec!(25)), Err(Error::NoData { first: 2021, .. })));
+```
+
+## Years {#years}
+
+Ask before you call, or list everything held:
+
+| Figure | Years |
+|---|---|
+| Levies | `LEVY_YEARS` |
+| Electricity tax | `ElectricityUse::years()` |
+| Energy tax | `ENERGY_TAX_YEARS` |
+| CO₂ price | `CARBON_PRICE_YEARS` |
+| CO₂ price for cost sharing, by delivery | `COST_SHARING_YEARS` |
+| CO₂ price for network heat, by bill | `NETWORK_HEAT_YEARS` |
+| Emission factor, CO₂ cost | `EMISSION_FACTOR_YEARS` |
+
+```rust
+use abgaben::{COST_SHARING_YEARS, carbon_price_for_cost_sharing};
+
+let prices: Vec<_> = COST_SHARING_YEARS.map(|year| carbon_price_for_cost_sharing(year).unwrap().value).collect();
+assert_eq!(prices.len(), 7);
 ```
 
 ## JSON {#json}
@@ -108,4 +124,5 @@ With the `serde` feature every answer serializes, with decimals as strings so th
 ```
 
 The inputs (`ConsumerGroup`, `ElectricityUse`, `Fuel`, `Municipality`, `ConcessionFee`) also deserialize, in
-`snake_case`: `"heating_oil"`, `"rail_or_trolleybus"`.
+`snake_case`: `"heating_oil"`, `"rail_or_trolleybus"`. Every figure in this form is in
+[figures.json](@/docs/figures.md#json).

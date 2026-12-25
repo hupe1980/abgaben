@@ -33,6 +33,8 @@
       {% if page.extra.covers %}"temporalCoverage": {{ page.extra.covers | json_encode | safe }},{% endif %}
       "dateModified": {{ config.extra.reviewed | json_encode | safe }},
       "isAccessibleForFree": true,
+      "distribution": { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": {{ get_url(path='figures.json') | json_encode | safe }} },
+      "variableMeasured": ["Stromsteuer", "Energiesteuer", "KWKG-Umlage", "Offshore-Netzumlage", "Aufschlag für besondere Netznutzung", "Konzessionsabgabe", "CO₂-Preis (BEHG)", "Emissionsfaktor"],
       "license": "https://spdx.org/licenses/MIT.html",
       "creator": { "@type": "Organization", "name": {{ config.title | json_encode | safe }}, "url": {{ (config.base_url ~ "/") | json_encode | safe }} }
     }{% endif %}{% if page.extra.terms %},

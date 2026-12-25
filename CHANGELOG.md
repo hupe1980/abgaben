@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0 (2026-12-25)
+
+No figure changed.
+
+### Breaking
+
+- `CarbonPrice::certificate(price)` replaces `admits`: it returns the stated price as a `Rate` with the name, law and
+  source of its sale, or `None`. For the old answer: `.certificate(price).is_some()`.
+- `Source::read` is a `Date`, not a string. JSON is unchanged.
+
+### Added
+
+- Every lookup by year is a `const fn`: a figure can be fixed at build time, and a missing year stops the build.
+- `ENERGY_TAX_YEARS`, `COST_SHARING_YEARS`, `NETWORK_HEAT_YEARS` and `EMISSION_FACTOR_YEARS`, beside the two there were.
+- `Date` serializes as `YYYY-MM-DD`.
+- [figures.json](https://hupe1980.github.io/abgaben/figures.json): every figure of every year for any language.
+- The source check fails as soon as an official page shows next year's levies or CO₂ prices, and runs daily when they
+  are due.
+
 ## 0.4.0 (2026-12-24)
 
 ### Breaking

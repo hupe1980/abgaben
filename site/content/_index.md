@@ -2,11 +2,29 @@
 title = "abgaben"
 template = "index.html"
 
+[extra.text]
+eyebrow = "Rust crate and JSON · German energy law · MIT or Apache-2.0"
+headline = "German energy levies and taxes by year,"
+accent = "each with its law and source"
+lede = "Stromsteuer, Energiesteuer, the levies on electricity, the ceilings of the Konzessionsabgabe and the CO₂ price under the BEHG, by calendar year up to 2027. For programs that quote, compare or bill energy."
+start = "Get started"
+figures = "All figures"
+kwh_title = "One kilowatt-hour, 2027."
+kwh_caption = "What the state and the grid levies add to a household's electricity in a town of 80,000, net."
+kwh_sum = "Together"
+kwh_legend = "The concession fee at its ceiling."
+stats = "At a glance"
+explain_title = "Every figure explains itself"
+explain = "Name, figure, unit and law in one line; the source and the reading date one field away."
+error_title = "A missing year is an error"
+error = "Never last year's figure. The error names the years held and when the next one comes."
+why = "Built for figures that end up on a bill"
+faq = "Questions"
+
 # The hero figure: what the state and the grid levies add to a household's kilowatt-hour.
 # tests/site.rs checks every figure here against the library.
 [extra.kwh]
 year = 2027
-town = "a town of 80,000"
 sum = "5.311"
 
 [[extra.kwh.parts]]
@@ -49,6 +67,30 @@ label = "floats, guesses or silent roundings"
 [[extra.stats]]
 value = "1"
 label = "dependency, no_std, no allocation"
+
+[[extra.cards]]
+title = "Read from the publication"
+text = "Every figure comes from the law or the operators' page, never from another table. The tests hold each one a second time, typed from the source."
+
+[[extra.cards]]
+title = "Watched for changes"
+text = "A script reads the official pages again. It fails if a figure changes, a law is amended, or next year's figures appear."
+
+[[extra.cards]]
+title = "Exact"
+text = "Decimals, never floats. A CO₂ cost that would have to be rounded is an error, not a number with its last digits missing."
+
+[[extra.cards]]
+title = "Fixed at build time"
+text = "Every lookup is a `const fn`: no cost at run time, and a year without a figure stops the build."
+
+[[extra.cards]]
+title = "The traps defused"
+text = "CO₂ per *billed* kilowatt-hour of gas; every stage of the CO₂ sale, not one price; the official name the levy had in that year."
+
+[[extra.cards]]
+title = "Anywhere"
+text = "`no_std`, no allocation, no I/O, one dependency: from a billing server to a heat-pump controller. Any other language reads `figures.json`."
 
 [[extra.faq]]
 q = "What is the Stromsteuer in 2027?"

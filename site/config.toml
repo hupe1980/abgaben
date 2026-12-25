@@ -9,6 +9,66 @@ build_search_index = false
 generate_feeds = false
 minify_html = true
 
+[translations]
+skip = "Skip to content"
+home = "abgaben home"
+docs = "Docs"
+documentation = "Documentation"
+overview = "Overview"
+figures = "Figures"
+main_nav = "Main"
+project = "Project"
+source_code = "Source code"
+api_reference = "API reference"
+changelog = "Changelog"
+security = "Security"
+report = "Report an issue"
+footer = "German energy levies and taxes for Rust."
+disclaimer = "Not tax or legal advice. Not affiliated with the transmission system operators or any authority."
+on_this_page = "On this page"
+edit = "Edit this page on GitHub"
+previous = "Previous"
+next = "Next"
+pager = "Previous and next page"
+breadcrumb = "Breadcrumb"
+copy = "Copy"
+copied = "Copied"
+og_alt = "abgaben: German energy levies and taxes by year, in Rust"
+og_locale = "en_US"
+title_long = "German energy levies and taxes by year, with law and source · abgaben"
+
+[languages.de]
+title = "abgaben"
+description = "Stromsteuer, Umlagen, Energiesteuer, Konzessionsabgabe und CO₂-Preis nach Jahren bis 2027, jeder Wert mit Gesetz und Quelle: als Rust-Bibliothek und JSON."
+
+[languages.de.translations]
+skip = "Zum Inhalt"
+home = "abgaben, Startseite"
+docs = "Doku"
+documentation = "Dokumentation"
+overview = "Übersicht"
+figures = "Werte"
+main_nav = "Hauptmenü"
+project = "Projekt"
+source_code = "Quellcode"
+api_reference = "API-Referenz"
+changelog = "Änderungen"
+security = "Sicherheit"
+report = "Fehler melden"
+footer = "Steuern und Umlagen auf Energie in Deutschland, für Rust."
+disclaimer = "Keine Steuer- oder Rechtsberatung. Keine Verbindung zu den Übertragungsnetzbetreibern oder einer Behörde."
+on_this_page = "Auf dieser Seite"
+edit = "Diese Seite auf GitHub bearbeiten"
+previous = "Zurück"
+next = "Weiter"
+pager = "Vorige und nächste Seite"
+breadcrumb = "Pfad"
+copy = "Kopieren"
+copied = "Kopiert"
+og_alt = "abgaben: Steuern und Umlagen auf Energie nach Jahren, in Rust"
+og_locale = "de_DE"
+title_long = "Stromsteuer, Umlagen und CO₂-Preis nach Jahren, mit Quelle · abgaben"
+
 [link_checker]
 internal_level = "error"
 
@@ -23,7 +83,6 @@ light_theme = "ayu-light"
 dark_theme = "ayu-dark"
 
 [extra]
-title_long = "abgaben: German energy levies and taxes by year, in Rust, with their sources"
 msrv = "1.85"
 # The crate version and the day the figures were last read from their sources: both appear in the
 # structured data. Update them with each release.

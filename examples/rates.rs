@@ -1,4 +1,6 @@
-//! Writes every figure of the library as one page: `cargo run --example rates > RATES.md`
+//! Writes every figure of the library as one page: `cargo run --example rates > RATES.md`, in German with `-- de`.
+
+use std::sync::LazyLock;
 
 use abgaben::{
     CarbonPrice, ConcessionFee, ConsumerGroup, ElectricityUse, Fuel, Municipality, Rate, Unit, carbon_price,
@@ -11,10 +13,19 @@ const YEARS: std::ops::RangeInclusive<i32> = 1999..=2030;
 
 type Figure = Box<dyn Fn(i32) -> Option<Rate>>;
 
+static GERMAN: LazyLock<bool> = LazyLock::new(|| std::env::args().nth(1).as_deref() == Some("de"));
+
+/// The text in the language asked for.
+fn t<'a>(english: &'a str, german: &'a str) -> &'a str {
+    if *GERMAN { german } else { english }
+}
+
 /// The figure, linked to its source; the law and the reading date appear when the pointer rests on it.
 fn linked(rate: &Rate) -> String {
     let mark = if rate.reservation.is_some() { " \\*" } else { "" };
-    format!("[{}]({} \"{}, read {}\"){mark}", rate.value, rate.source.url, rate.law, rate.source.read)
+    let value = rate.value.to_string().replace('.', t(".", ","));
+    let read = t("read", "gelesen am");
+    format!("[{value}]({} \"{}, {read} {}\"){mark}", rate.source.url, rate.law, rate.source.read)
 }
 
 /// The years held, as spans in which no row changes: one column each.
@@ -33,11 +44,11 @@ fn columns(rows: &[(&str, Figure)]) -> Vec<(i32, i32)> {
 fn table(title: &str, rows: Vec<(&str, Figure)>) {
     let columns = columns(&rows);
     println!("\n## {title}\n");
-    print!("| | Unit |");
+    print!("| | {} |", t("Unit", "Einheit"));
     for (first, last) in &columns {
         if first == last { print!(" {first} |") } else { print!(" {first}–{last} |") }
     }
-    println!(" Law |\n|---|---|{}---|", "--:|".repeat(columns.len()));
+    println!(" {} |\n|---|---|{}---|", t("Law", "Gesetz"), "--:|".repeat(columns.len()));
     // One note per reservation, naming every figure it covers.
     let mut notes: Vec<(&str, Vec<String>)> = Vec::new();
     for (detail, figure) in rows {
@@ -75,36 +86,49 @@ fn stage(pick: fn(CarbonPrice) -> Option<Rate>) -> Figure {
 type ByPopulation = fn(Municipality) -> ConcessionFee;
 
 fn main() {
-    println!("# All figures\n");
+    println!("# {}\n", t("All figures", "Alle Werte"));
     println!(
-        "Net of value added tax. Every figure links to the page it was read from; law and reading date show when"
+        "{}",
+        t(
+            "Net of value added tax. Every figure links to the page it was read from; law and reading date show when\n\
+             the pointer rests on it. Years in which nothing changed share a column. A dash means: not held, or there\n\
+             is none.",
+            "Ohne Umsatzsteuer. Jeder Wert führt zu der Seite, von der er gelesen wurde; Gesetz und Lesedatum zeigt\n\
+             der Mauszeiger. Jahre ohne Änderung teilen sich eine Spalte. Ein Strich heißt: nicht enthalten oder nicht\n\
+             vorhanden.",
+        )
     );
-    println!(
-        "the pointer rests on it. Years in which nothing changed share a column. A dash means: not held, or there"
-    );
-    println!("is none. Written by `examples/rates.rs`, so it always shows what the library returns.");
 
     let surcharge = |group| -> Figure { Box::new(move |y| grid_use_surcharge(y, group).ok()) };
     table(
-        "Levies on electricity",
+        t("Levies on electricity", "Umlagen auf Strom"),
         vec![
             ("", Box::new(|y| chp_levy(y).ok())),
             ("", Box::new(|y| offshore_levy(y).ok())),
-            ("up to 1,000,000 kWh (A′)", surcharge(ConsumerGroup::A)),
-            ("beyond (B′)", surcharge(ConsumerGroup::B)),
-            ("beyond, energy-intensive (C′)", surcharge(ConsumerGroup::C)),
-            ("storage (§ 21 EnFG)", surcharge(ConsumerGroup::Storage)),
+            (t("up to 1,000,000 kWh (A′)", "bis 1.000.000 kWh (A′)"), surcharge(ConsumerGroup::A)),
+            (t("beyond (B′)", "darüber (B′)"), surcharge(ConsumerGroup::B)),
+            (t("beyond, energy-intensive (C′)", "darüber, stromintensiv (C′)"), surcharge(ConsumerGroup::C)),
+            (t("storage (§ 21 EnFG)", "Speicher (§ 21 EnFG)"), surcharge(ConsumerGroup::Storage)),
         ],
     );
-    println!("\nUntil 2024 the surcharge was called § 19 StromNEV-Umlage.");
+    println!(
+        "\n{}",
+        t(
+            "Until 2024 the surcharge was called § 19 StromNEV-Umlage.",
+            "Bis 2024 hieß der Aufschlag § 19 StromNEV-Umlage."
+        )
+    );
 
     let electricity = |usage| -> Figure { Box::new(move |y| electricity_tax(y, usage).ok()) };
     let tax = |fuel| -> Figure { Box::new(move |y| energy_tax(y, fuel).ok()) };
     table(
-        "Taxes",
+        t("Taxes", "Steuern"),
         vec![
             ("", electricity(ElectricityUse::Ordinary)),
-            ("rail and trolleybuses", electricity(ElectricityUse::RailOrTrolleybus)),
+            (
+                t("rail and trolleybuses", "Schiene und Oberleitungsbusse"),
+                electricity(ElectricityUse::RailOrTrolleybus),
+            ),
             ("", electricity(ElectricityUse::ShorePower)),
             ("", tax(Fuel::NaturalGas)),
             ("", tax(Fuel::HeatingOil)),
@@ -112,11 +136,15 @@ fn main() {
         ],
     );
     println!(
-        "\nIn 2027 the reduced rate for rail and trolleybuses does not apply: they pay the ordinary rate."
+        "\n{}",
+        t(
+            "In 2027 the reduced rate for rail and trolleybuses does not apply: they pay the ordinary rate.",
+            "2027 gilt der ermäßigte Satz für Schiene und Oberleitungsbusse nicht: Sie zahlen den Regelsatz."
+        )
     );
 
     table(
-        "CO₂ price",
+        t("CO₂ price", "CO₂-Preis"),
         vec![
             ("", stage(|p| if let CarbonPrice::Fixed(rate) = p { Some(rate) } else { None })),
             ("", stage(|p| if let CarbonPrice::Auction { min, .. } = p { Some(min) } else { None })),
@@ -128,25 +156,52 @@ fn main() {
             ("", Box::new(|y| carbon_price_for_network_heat(y).ok())),
         ],
     );
-    println!("\nThe price for heat from EU ETS 1 plants goes by the year of the bill, not of delivery.");
+    println!(
+        "\n{}",
+        t(
+            "The price for heat from EU ETS 1 plants goes by the year of the bill, not of delivery.",
+            "Der Preis für Wärme aus EU-ETS-1-Anlagen richtet sich nach dem Jahr der Rechnung, nicht der Lieferung."
+        )
+    );
 
     let factor = |fuel| -> Figure { Box::new(move |y| emission_factor(y, fuel).ok()) };
     table(
-        "CO₂ per billed unit",
+        t("CO₂ per billed unit", "CO₂ je abgerechneter Einheit"),
         vec![("", factor(Fuel::NaturalGas)), ("", factor(Fuel::HeatingOil)), ("", factor(Fuel::LiquidGas))],
     );
-    println!("\nA kilowatt-hour of natural gas is one of gross calorific value (Brennwert), as billed.");
+    println!(
+        "\n{}",
+        t(
+            "A kilowatt-hour of natural gas is one of gross calorific value (Brennwert), as billed.",
+            "Eine Kilowattstunde Erdgas ist eine nach Brennwert, wie abgerechnet."
+        )
+    );
 
-    println!("\n## Ceilings of the concession fee\n");
-    println!("{}, by inhabitants of the municipality. The fee itself is agreed locally.\n", Unit::CentPerKwh);
-    println!("| | to 25,000 | to 100,000 | to 500,000 | more | Law |\n|---|--:|--:|--:|--:|---|");
+    println!("\n## {}\n", t("Ceilings of the concession fee", "Höchstbeträge der Konzessionsabgabe"));
+    let explained = t(
+        "by inhabitants of the municipality. The fee itself is agreed locally.",
+        "nach Einwohnern der Gemeinde. Die Abgabe selbst wird vor Ort vereinbart.",
+    );
+    println!("{}, {explained}\n", Unit::CentPerKwh);
+    let head = t(
+        "| | to 25,000 | to 100,000 | to 500,000 | more | Law |",
+        "| | bis 25.000 | bis 100.000 | bis 500.000 | mehr | Gesetz |",
+    );
+    println!("{head}\n|---|--:|--:|--:|--:|---|");
     let by_size: [(&str, ByPopulation); 6] = [
-        ("Electricity, tariff customers", ConcessionFee::Electricity),
-        ("Electricity, off-peak (Schwachlast)", |_| ConcessionFee::ElectricityOffPeak),
-        ("Electricity, special contracts", |_| ConcessionFee::ElectricitySpecialContract),
-        ("Gas, cooking and hot water only", ConcessionFee::GasCookingAndHotWater),
-        ("Gas, other tariff customers", ConcessionFee::Gas),
-        ("Gas, special contracts", |_| ConcessionFee::GasSpecialContract),
+        (t("Electricity, tariff customers", "Strom, Tarifkunden"), ConcessionFee::Electricity),
+        (t("Electricity, off-peak (Schwachlast)", "Strom, Schwachlast"), |_| {
+            ConcessionFee::ElectricityOffPeak
+        }),
+        (t("Electricity, special contracts", "Strom, Sondervertragskunden"), |_| {
+            ConcessionFee::ElectricitySpecialContract
+        }),
+        (
+            t("Gas, cooking and hot water only", "Gas, nur Kochen und Warmwasser"),
+            ConcessionFee::GasCookingAndHotWater,
+        ),
+        (t("Gas, other tariff customers", "Gas, sonstige Tarifkunden"), ConcessionFee::Gas),
+        (t("Gas, special contracts", "Gas, Sondervertragskunden"), |_| ConcessionFee::GasSpecialContract),
     ];
     for (name, fee) in by_size {
         let caps = [10_000, 50_000, 200_000, 1_000_000]

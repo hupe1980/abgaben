@@ -16,6 +16,7 @@ No figure changed.
 - `ENERGY_TAX_YEARS`, `COST_SHARING_YEARS`, `NETWORK_HEAT_YEARS` and `EMISSION_FACTOR_YEARS`, beside the two there were.
 - `Date` serializes as `YYYY-MM-DD`.
 - [figures.json](https://hupe1980.github.io/abgaben/figures.json): every figure of every year for any language.
+- The website is in English and [German](https://hupe1980.github.io/abgaben/de/).
 - The source check fails as soon as an official page shows next year's levies or CO₂ prices, and runs daily when they
   are due.
 

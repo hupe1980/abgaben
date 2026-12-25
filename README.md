@@ -7,7 +7,7 @@
 German energy levies and taxes by year, in Rust. Every figure carries its official name, its law, a link to the page
 it was read from and the day it was read.
 
-**[Website](https://hupe1980.github.io/abgaben/)** ·
+**[Website](https://hupe1980.github.io/abgaben/)** ([deutsch](https://hupe1980.github.io/abgaben/de/)) ·
 **[All figures on one page](RATES.md)**, also [as JSON](https://hupe1980.github.io/abgaben/figures.json) ·
 **[API reference](https://docs.rs/abgaben)**
 

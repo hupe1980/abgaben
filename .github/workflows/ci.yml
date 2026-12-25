@@ -27,6 +27,7 @@ jobs:
         run: |
           cargo run --locked -q --example rates | diff -u RATES.md -
           diff -u RATES.md site/includes/rates.md
+          cargo run --locked -q --example rates -- de | diff -u site/includes/rates.de.md -
           cargo run --locked -q --example json --features serde | diff -u site/static/figures.json -
       - name: the source check's tests; every address on RATES.md is watched
         run: |

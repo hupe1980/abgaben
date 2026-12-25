@@ -168,6 +168,53 @@ fn the_frequently_asked_questions_quote_the_library() {
     }
 }
 
+/// The numbers in the text of a page, without code, links and the hero, which only the English page holds.
+fn numbers(page: &str, german: bool) -> std::collections::BTreeSet<String> {
+    let page = page.split_once("[[extra.stats]]").map_or(page, |(_, rest)| rest).replace("Rust 1.85", "");
+    let page = page.lines().filter(|line| !line.starts_with("updated =")).collect::<Vec<_>>().join("\n");
+    let prose = page.split("```").step_by(2).collect::<String>();
+    let prose = prose.split('`').step_by(2).collect::<String>();
+    let prose = prose.split("](").enumerate().map(|(i, part)| match part.split_once(')') {
+        Some((_, rest)) if i > 0 => rest,
+        _ => part,
+    });
+    let (thousands, point) = if german { ('.', ',') } else { (',', '.') };
+    prose
+        .flat_map(|part| part.split(|c: char| !(c.is_ascii_digit() || c == '.' || c == ',')))
+        .map(|number| number.trim_matches([',', '.']).replace(thousands, "").replace(point, "."))
+        .filter(|number| !number.is_empty())
+        .collect()
+}
+
+#[test]
+fn both_languages_state_the_same_numbers() {
+    macro_rules! pages {
+        ($($name:literal),+) => {[$((
+            $name,
+            include_str!(concat!("../site/content/", $name, ".md")),
+            include_str!(concat!("../site/content/", $name, ".de.md")),
+        )),+]};
+    }
+    let pages = pages![
+        "_index",
+        "docs/_index",
+        "docs/answers-and-errors",
+        "docs/co2",
+        "docs/concession-fee",
+        "docs/electricity",
+        "docs/figures",
+        "docs/getting-started",
+        "docs/glossary",
+        "docs/heating",
+        "docs/verification"
+    ];
+    for (name, english, german) in pages {
+        assert_eq!(numbers(english, false), numbers(german, true), "{name}");
+    }
+    let rates = (include_str!("../RATES.md"), include_str!("../site/includes/rates.de.md"));
+    assert_eq!(numbers(rates.0, false), numbers(rates.1, true), "the page of figures");
+}
+
 #[test]
 fn the_website_names_the_version_of_the_package() {
     let config = include_str!("../site/config.toml");

@@ -2,7 +2,7 @@
 
 Net of value added tax. Every figure links to the page it was read from; law and reading date show when
 the pointer rests on it. Years in which nothing changed share a column. A dash means: not held, or there
-is none. Written by `examples/rates.rs`, so it always shows what the library returns.
+is none.
 
 ## Levies on electricity
 

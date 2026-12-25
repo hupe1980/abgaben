@@ -312,6 +312,12 @@ mod examples {
         Co2 = "../site/content/docs/co2.md",
         ConcessionFee = "../site/content/docs/concession-fee.md",
         AnswersAndErrors = "../site/content/docs/answers-and-errors.md",
+        GettingStartedDe = "../site/content/docs/getting-started.de.md",
+        ElectricityDe = "../site/content/docs/electricity.de.md",
+        HeatingDe = "../site/content/docs/heating.de.md",
+        Co2De = "../site/content/docs/co2.de.md",
+        ConcessionFeeDe = "../site/content/docs/concession-fee.de.md",
+        AnswersAndErrorsDe = "../site/content/docs/answers-and-errors.de.md",
         SnippetRate = "../site/includes/snippet-rate.md",
         SnippetError = "../site/includes/snippet-error.md",
     }

@@ -28,6 +28,12 @@
 - [Verification](https://hupe1980.github.io/abgaben/docs/verification/): how figures are read, typed twice, compared with the official pages; when new figures are published
 - [Glossary](https://hupe1980.github.io/abgaben/docs/glossary/): German terms in plain English
 
+## Auf Deutsch
+
+- [Startseite mit Fragen und Antworten](https://hupe1980.github.io/abgaben/de/): Stromsteuer, Umlagen und CO₂-Preis 2027
+- [Alle Werte](https://hupe1980.github.io/abgaben/de/docs/alle-werte/): jeder Wert jedes Jahres mit Gesetz und Quelle
+- [Dokumentation](https://hupe1980.github.io/abgaben/de/docs/): dieselben Seiten wie auf Englisch
+
 ## Optional
 
 - [API reference](https://docs.rs/abgaben)

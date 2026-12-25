@@ -1,11 +1,12 @@
 {#- The documentation index, on every documentation page. Ordered by the `weight` each
     page carries, so the reading order is a decision rather than an accident. -#}
-{% set docs = get_section(path="docs/_index.md") %}
-<nav class="toc" aria-label="Documentation">
-  <h2>Documentation</h2>
+{% set docs_index = "docs/_index.md" %}{% if lang == "de" %}{% set_global docs_index = "docs/_index.de.md" %}{% endif %}
+{% set docs = get_section(path=docs_index) %}
+<nav class="toc" aria-label="{{ trans(key="documentation", lang=lang) }}">
+  <h2>{{ trans(key="documentation", lang=lang) }}</h2>
   <ol>
     <li>
-      <a href="{{ docs.permalink }}"{% if current_path == docs.path %} aria-current="page"{% endif %}>Overview</a>
+      <a href="{{ docs.permalink }}"{% if current_path == docs.path %} aria-current="page"{% endif %}>{{ trans(key="overview", lang=lang) }}</a>
     </li>
     {% for p in docs.pages %}
     <li>
